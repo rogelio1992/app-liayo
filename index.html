@@ -142,6 +142,7 @@ textarea.inp{min-height:90px;font-family:ui-monospace,monospace;font-size:11px}
 </div>
 <div id="layer"></div>
 
+<script src="config.js"></script>
 <script>
 (function(){
 const ICONS={
@@ -197,6 +198,7 @@ function seed(){
 
 let S;try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 if(!S||!Array.isArray(S.products))S=seed();
+S.queue=S.queue||[];
 S.products.forEach(p=>{if(p.cost===undefined)p.cost=p.demo?Math.round(p.price*0.7/10)*10:null});
 S.sales.forEach(s=>s.items.forEach(i=>{const p=S.products.find(x=>x.id===i.pid);i.lines.forEach(l=>{if(l.cost===undefined)l.cost=p&&p.cost!=null?p.cost:null})}));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -293,7 +295,7 @@ function render(){renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.in
   else if(view.tab==="respaldo"){
     h.innerHTML=`<div style="flex:1"><div class="sub">Copia de seguridad</div><h1>Respaldo</h1></div>`;
     const first=S.sales.length?Math.min(...S.sales.map(s=>s.ts)):null;
-    m.innerHTML=`<div class="summary"><div class="stat"><div class="k">Ventas guardadas</div><div class="v">${S.sales.length}</div></div><div class="stat"><div class="k">Desde</div><div class="v" style="font-size:17px">${first?new Date(first).toLocaleDateString("es-CL",{day:"numeric",month:"short",year:"numeric"}):"—"}</div></div></div>
+    m.innerHTML=cloudHTML()+`<div class="section-h">Copia de seguridad</div><div class="summary"><div class="stat"><div class="k">Ventas guardadas</div><div class="v">${S.sales.length}</div></div><div class="stat"><div class="k">Desde</div><div class="v" style="font-size:17px">${first?new Date(first).toLocaleDateString("es-CL",{day:"numeric",month:"short",year:"numeric"}):"—"}</div></div></div>
       <div class="btns">
         <button class="btn" id="dl">Descargar copia (.json)</button>
         <button class="btn ghost" id="cp">Copiar copia al portapapeles</button>
@@ -302,15 +304,15 @@ function render(){renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.in
       <div class="section-h">O pega una copia</div>
       <textarea class="inp" id="paste" placeholder="Pega aquí el texto de una copia para restaurarla"></textarea>
       <div class="btns"><button class="btn ghost" id="rp">Restaurar lo pegado</button></div>
-      <p class="note" style="margin-top:14px">En la app real la copia irá a Google Drive o se compartirá por WhatsApp o correo. Este prototipo guarda los datos solo en este navegador.</p>
+      <p class="note" style="margin-top:14px">En la app real la copia irá a Google Drive o se compartirá por WhatsApp o correo. Sin la nube, los datos quedan solo en este navegador.</p>
       <div class="btns" style="margin-top:14px"><button class="btn danger" id="rs">Volver a los datos de ejemplo</button></div>`;
     const json=()=>JSON.stringify({app:"LIAYO",exportado:new Date().toISOString(),...S},null,1);
     $("#dl").onclick=()=>{try{const b=new Blob([json()],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="liayo-respaldo-"+dayKey(Date.now())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia descargada (si tu navegador lo permite)")}catch(e){toast("No se pudo descargar. Usa Copiar.")}};
     $("#cp").onclick=()=>{const t=json();navigator.clipboard?.writeText(t).then(()=>toast("Copia copiada"),()=>{$("#paste").value=t;$("#paste").select();toast("Selecciona y copia el texto")})??($("#paste").value=t)};
-    const restore=txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw 0;S={products:d.products,sales:d.sales,v:1};cart={};save();render();toast("Copia restaurada: "+S.sales.length+" ventas")}catch(e){toast("Ese texto no es una copia válida de LIAYO")}};
+    const restore=txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw 0;S={products:d.products,sales:d.sales,v:1,queue:S.queue||[],cloudUser:S.cloudUser||null};if(CLOUD.user){d.products.forEach(p=>S.queue.push({t:"product",id:p.id}));d.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}));setTimeout(kick,0)}cart={};save();render();toast("Copia restaurada: "+S.sales.length+" ventas")}catch(e){toast("Ese texto no es una copia válida de LIAYO")}};
     $("#rf").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(f)};
-    $("#rp").onclick=()=>restore($("#paste").value);
-    let armed=false;$("#rs").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para borrar todo y cargar ejemplos";return}S=seed();cart={};save();render();toast("Datos de ejemplo cargados")};
+    $("#rp").onclick=()=>restore($("#paste").value);bindCloud();
+    let armed=false;$("#rs").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para borrar todo y cargar ejemplos";return}if(CLOUD.user){toast("Cierra la sesión de la nube para cargar ejemplos");return}S=seed();cart={};save();render();toast("Datos de ejemplo cargados")};
   }
   if(!h.querySelector('.back')){h.insertAdjacentHTML('afterbegin',`<img class="logo" src="${LOGO}" alt="LIAYO" width="42" height="42">`);const n=lowList().length;
     h.insertAdjacentHTML('beforeend',`<button class="bell" id="bell" aria-label="Productos por reponer: ${n}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>${n?`<span class="badge">${n}</span>`:""}</button>`);$("#bell").onclick=lowSheet}
@@ -329,6 +331,78 @@ function lowSheet(){const L=lowList();const sh=openSheet(`<h2>Por reponer</h2>${
    <div class="section-h">Notificaciones del teléfono</div><p class="note" id="ns">${notifStatus()}</p><div class="btns"><button class="btn ghost" id="ne">Activar notificaciones</button></div>`);
   sh.querySelectorAll(".row").forEach(b=>b.onclick=()=>productSheet(b.dataset.id));
   sh.querySelector("#ne").onclick=async()=>{await enableNotif();sh.querySelector("#ns").textContent=notifStatus()}}
+
+/* ---------- Nube (Supabase) ---------- */
+const CLOUD={sb:null,user:null,state:"local",msg:"",last:null,ready:false};
+const cfg=()=>{const c=window.LIAYO_SUPABASE;return c&&c.url&&c.anonKey?c:null};
+function loadScript(src){return new Promise((ok,ko)=>{const x=document.createElement("script");x.src=src;x.onload=ok;x.onerror=()=>ko(new Error("No se pudo cargar Supabase"));document.head.appendChild(x)})}
+const errMsg=e=>{const m=(e&&(e.message||e.error_description))||String(e);return /fetch|network/i.test(m)?"Sin conexión a internet.":m};
+function authMsg(e){const m=(e&&e.message)||"";if(/invalid login/i.test(m))return "Correo o contraseña incorrectos.";if(/already registered|already been registered/i.test(m))return "Ese correo ya tiene cuenta: toca Ingresar.";if(/not confirmed/i.test(m))return "Confirma tu correo antes de ingresar.";return errMsg(e)}
+function setSync(st,msg){CLOUD.state=st;CLOUD.msg=msg||"";if(st==="ok")CLOUD.last=Date.now();if(view.tab==="respaldo"&&!$("#layer").innerHTML)render()}
+function enqueue(op){if(!CLOUD.user)return;(S.queue=S.queue||[]).push(op);save();kick()}
+let flushP=null,syncP=null;
+function flush(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(flushP)return flushP;
+  flushP=(async()=>{await null;try{while(S.queue&&S.queue.length){await runOp(S.queue[0]);S.queue.shift();save()}}finally{flushP=null}})();return flushP}
+function kick(){if(!CLOUD.user)return;if(!syncP)setSync("sync");flush().then(()=>{if(!syncP)setSync("ok")},e=>setSync(navigator.onLine?"err":"offline",errMsg(e)))}
+async function runOp(op){const sb=CLOUD.sb,now=new Date().toISOString();
+  if(op.t==="product"){const p=S.products.find(x=>x.id===op.id);
+    if(!p){const r=await sb.from("products").update({deleted:true,updated_at:now}).eq("id",op.id);if(r.error)throw r.error;return}
+    if(p.img&&p.img.startsWith("data:image/jpeg")){const blob=await (await fetch(p.img)).blob();const path=CLOUD.user.id+"/"+p.id+"-"+Date.now()+".jpg";
+      const up=await sb.storage.from("fotos").upload(path,blob,{contentType:"image/jpeg",upsert:true});if(up.error)throw up.error;
+      p.img=sb.storage.from("fotos").getPublicUrl(path).data.publicUrl;save()}
+    const r=await sb.from("products").upsert({id:p.id,name:p.name,unit:p.unit,stock:p.stock,price:p.price,cost:p.cost??null,min_stock:p.min??null,img_url:p.img&&!p.img.startsWith("data:")?p.img:null,deleted:false,updated_at:now});
+    if(r.error)throw r.error}
+  else if(op.t==="sale"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
+    const r=await sb.rpc("register_sale",{p_id:x.id,p_ts:new Date(x.ts).toISOString(),p_total:x.total,p_items:x.items});if(r.error)throw r.error}
+  else if(op.t==="sale_raw"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
+    const r=await sb.from("sales").upsert({id:x.id,ts:new Date(x.ts).toISOString(),total:x.total,items:x.items});if(r.error)throw r.error}}
+async function adopt(){const r=await CLOUD.sb.from("products").select("id",{count:"exact",head:true});if(r.error)throw r.error;S.queue=[];
+  if(!r.count){S.products=S.products.filter(p=>!p.demo);S.sales=S.sales.filter(x=>!x.demo);
+    S.products.forEach(p=>S.queue.push({t:"product",id:p.id}));S.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}))}
+  save()}
+async function pull(){if(S.queue.length)return;const sb=CLOUD.sb;
+  const pr=await sb.from("products").select("*").eq("deleted",false).order("name");if(pr.error)throw pr.error;
+  let rows=[];for(let from=0;;from+=1000){const r=await sb.from("sales").select("id,ts,total,items").order("ts").range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break}
+  if(S.queue.length)return;
+  S.products=pr.data.map(r=>({id:r.id,name:r.name,unit:r.unit,stock:+r.stock,price:+r.price,cost:r.cost==null?null:+r.cost,min:r.min_stock==null?null:+r.min_stock,img:r.img_url||null}));
+  S.sales=rows.map(r=>({id:r.id,ts:Date.parse(r.ts),total:+r.total,items:r.items}));
+  for(const id in cart)if(!S.products.some(p=>p.id===id))delete cart[id];save()}
+function cloudSync(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(syncP)return syncP;
+  syncP=(async()=>{await null;setSync("sync");try{if(S.cloudUser!==CLOUD.user.id){await adopt();S.cloudUser=CLOUD.user.id;save()}
+    await flush();await pull();syncP=null;setSync("ok")}catch(e){syncP=null;setSync(navigator.onLine?"err":"offline",errMsg(e))}finally{syncP=null;if(!$("#layer").innerHTML)render()}})();return syncP}
+async function cloudInit(){if(!cfg())return;const c=cfg();CLOUD.state="loading";
+  try{if(!window.supabase)await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js");
+    CLOUD.sb=window.supabase.createClient(c.url,c.anonKey,{auth:{persistSession:true,autoRefreshToken:true}});
+    const {data}=await CLOUD.sb.auth.getSession();CLOUD.user=data&&data.session?data.session.user:null;CLOUD.ready=true;
+    CLOUD.sb.auth.onAuthStateChange((ev,ses)=>{const u=ses?ses.user:null;const changed=(u&&u.id)!==(CLOUD.user&&CLOUD.user.id);CLOUD.user=u;if(changed){if(u)cloudSync();else setSync("out")}});
+    if(CLOUD.user)await cloudSync();else setSync("out")}
+  catch(e){CLOUD.ready=true;setSync("err",errMsg(e))}
+  window.addEventListener("online",kick);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&CLOUD.user)cloudSync()})}
+function cloudHTML(){const H='<div class="section-h" style="margin-top:4px">Nube · Supabase</div>';
+  if(!cfg())return H+'<p class="note">Modo local: los datos se guardan solo en este teléfono. Cuando la app esté conectada a Supabase, aquí ingresarás con tu cuenta.</p>';
+  if(!CLOUD.ready)return H+'<p class="note">Conectando con Supabase…</p>';
+  if(!CLOUD.user)return H+`<p class="note" style="margin:0 0 10px">Ingresa para guardar productos, ventas y fotos en la nube. Usa la misma cuenta en cada teléfono de la tienda.</p>
+    <div class="field"><label for="ce">Correo</label><input class="inp" id="ce" type="email" autocomplete="email"></div>
+    <div class="field"><label for="cpw">Contraseña</label><input class="inp" id="cpw" type="password" autocomplete="current-password"></div>
+    <div class="err" id="cerr">${esc(CLOUD.state==="err"?CLOUD.msg:"")}</div>
+    <div class="two"><button class="btn" id="cin">Ingresar</button><button class="btn ghost" id="cup">Crear cuenta</button></div>`;
+  const n=(S.queue||[]).length;
+  const st={sync:"Sincronizando…",ok:"Sincronizado"+(CLOUD.last?" a las "+hour(CLOUD.last):""),offline:"Sin conexión",err:"Error al sincronizar"}[CLOUD.state]||"Conectado";
+  return H+`<div class="row" style="cursor:default"><div class="mid"><span class="n">${esc(CLOUD.user.email||"Cuenta")}</span><span class="m"><span class="chip ${CLOUD.state==="ok"||CLOUD.state==="sync"?"ok":"sp"}">${st}</span>${n?" · "+n+" "+(n===1?"cambio pendiente":"cambios pendientes"):""}</span>${CLOUD.state==="err"||CLOUD.state==="offline"?`<span class="m">${esc(CLOUD.state==="offline"?"Los cambios se enviarán cuando vuelva internet.":CLOUD.msg)}</span>`:""}</div></div>
+    <div class="two" style="margin-top:8px"><button class="btn ghost" id="csync">Sincronizar ahora</button><button class="btn ghost" id="cout">Cerrar sesión</button></div>`}
+function bindCloud(){const g=id=>document.getElementById(id);
+  const auth=async kind=>{const e=g("ce").value.trim(),pw=g("cpw").value,er=g("cerr");
+    if(!e||pw.length<6){er.textContent="Escribe tu correo y una contraseña de al menos 6 caracteres.";return}
+    er.textContent=kind==="in"?"Ingresando…":"Creando cuenta…";
+    try{const r=kind==="in"?await CLOUD.sb.auth.signInWithPassword({email:e,password:pw}):await CLOUD.sb.auth.signUp({email:e,password:pw});if(r.error)throw r.error;
+      if(!r.data.session){er.textContent="Te enviamos un correo para confirmar la cuenta. Confírmala y luego toca Ingresar.";return}
+      CLOUD.user=r.data.session.user;await cloudSync();toast("Conectado a la nube")}catch(x){if(g("cerr"))g("cerr").textContent=authMsg(x)}};
+  if(g("cin"))g("cin").onclick=()=>auth("in");if(g("cup"))g("cup").onclick=()=>auth("up");
+  if(g("csync"))g("csync").onclick=()=>cloudSync();
+  if(g("cout")){let armed=false;g("cout").onclick=async e=>{const n=(S.queue||[]).length;
+    if(!armed){armed=true;e.target.textContent=n?n+" cambios sin enviar. Toca otra vez para salir":"Toca otra vez para salir";return}
+    try{await CLOUD.sb.auth.signOut()}catch(x){}CLOUD.user=null;S.cloudUser=null;S.queue=[];save();setSync("out");render();toast("Sesión cerrada")}}}
 
 function stats(sales){const r={sold:0,cost:0,profit:0,soldC:0,missing:0,by:{}};
   sales.forEach(s=>s.items.forEach(i=>{const b=r.by[i.pid]||(r.by[i.pid]={pid:i.pid,name:i.name,unit:i.unit,qty:0,sold:0,soldC:0,cost:0,profit:0,hasCost:false});
@@ -375,7 +449,7 @@ function cartSheet(){const ids=Object.keys(cart);const {t}=cartTotals();
   sh.querySelectorAll(".row").forEach(b=>b.onclick=()=>sellSheet(b.dataset.id));
   sh.querySelector("#clr").onclick=()=>{cart={};closeSheet();render()};
   sh.querySelector("#pay").onclick=()=>{const wasLow=new Set(lowList().map(p=>p.id));const items=ids.map(pid=>{const p=S.products.find(x=>x.id===pid);p.stock=+(p.stock-cart[pid].qty).toFixed(3);return{pid,name:p.name,unit:p.unit,lines:splitLines(p,cart[pid]).map(l=>({...l,cost:p.cost??null}))}});
-    S.sales.push({id:uid(),ts:Date.now(),items,total:t});cart={};save();closeSheet();render();toast("Venta guardada: "+money(t));const nw=ids.map(id=>S.products.find(p=>p.id===id)).filter(p=>p&&isLow(p)&&!wasLow.has(p.id));if(nw.length)stockAlert(nw)}}
+    const sale={id:uid(),ts:Date.now(),items,total:t};S.sales.push(sale);enqueue({t:"sale",id:sale.id});cart={};save();closeSheet();render();toast("Venta guardada: "+money(t));const nw=ids.map(id=>S.products.find(p=>p.id===id)).filter(p=>p&&isLow(p)&&!wasLow.has(p.id));if(nw.length)stockAlert(nw)}}
 
 function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;const p=ex?{...ex}:{id:uid(),name:"",unit:"lb",stock:0,price:0,img:null};
   const sh=openSheet(`<h2>${ex?"Editar producto":"Nuevo producto"}</h2>
@@ -398,12 +472,13 @@ function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;cons
   sh.querySelector("#sv").onclick=()=>{p.name=sh.querySelector("#pn").value.trim();p.price=Math.round(parseNum(sh.querySelector("#pp").value));const cv=parseNum(sh.querySelector("#pc").value);p.cost=isNaN(cv)?null:Math.round(cv);p.stock=parseNum(sh.querySelector("#ps").value||"0");const mv=parseNum(sh.querySelector("#pm").value);p.min=isNaN(mv)||mv<0?minOf(p):mv;
     let err="";if(!p.name)err="Escribe el nombre del producto.";else if(!(p.price>0))err="Escribe un precio de venta mayor que cero.";else if(p.cost!=null&&p.cost<0)err="El precio de compra no puede ser negativo.";else if(isNaN(p.stock)||p.stock<0)err="La cantidad debe ser un número (puede tener decimales).";else if(!UN(p.unit).dec&&!Number.isInteger(p.stock))err="Por "+UN(p.unit).one+", la cantidad debe ser un número entero.";
     sh.querySelector("#er").textContent=err;if(err)return;delete p.demo;
-    if(ex)Object.assign(ex,p);else S.products.unshift(p);save();closeSheet();render();toast(ex?"Producto actualizado":"Producto agregado")};
-  const del=sh.querySelector("#del");if(del){let armed=false;del.onclick=()=>{if(!armed){armed=true;del.textContent="Toca otra vez para eliminar";return}S.products=S.products.filter(x=>x.id!==pid);delete cart[pid];save();closeSheet();render();toast("Producto eliminado")}}
+    if(ex)Object.assign(ex,p);else S.products.unshift(p);save();enqueue({t:"product",id:p.id});closeSheet();render();toast(ex?"Producto actualizado":"Producto agregado")};
+  const del=sh.querySelector("#del");if(del){let armed=false;del.onclick=()=>{if(!armed){armed=true;del.textContent="Toca otra vez para eliminar";return}S.products=S.products.filter(x=>x.id!==pid);delete cart[pid];save();enqueue({t:"product",id:pid});closeSheet();render();toast("Producto eliminado")}}
 }
 
 try{if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 render();
+cloudInit();
 })();
 </script>
 
