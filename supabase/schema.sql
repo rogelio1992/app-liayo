@@ -30,6 +30,11 @@ create table if not exists public.sales (
 create index if not exists sales_owner_ts_idx on public.sales(owner, ts);
 
 -- Seguridad: cada cuenta ve y cambia solo sus datos ------------------------
+-- Permisos explícitos para la API (por si el proyecto no los da automáticamente).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.products, public.sales to authenticated;
+revoke all on public.products, public.sales from anon;
+
 alter table public.products enable row level security;
 alter table public.sales    enable row level security;
 
