@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1E7A4C">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif}[hidden]{display:none!important}img{max-width:100%}</style>
-</head>
-<body>
 <title>LIAYO Inventario</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+</head>
+<body>
 <style>
 /* Layout: one-screen phone app — header, scrolling content, cart bar, bottom tab bar */
 :root{
@@ -43,12 +43,12 @@ header.top h1{font-family:var(--f-display);font-weight:700;font-size:24px;margin
 header.top .sub{font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
 .back{border:0;background:var(--surface2);width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
 main{flex:1;overflow-y:auto;padding-block:4px 20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));-webkit-overflow-scrolling:touch}
-nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:max(6px,env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+nav.tabs{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:max(6px,env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 nav.tabs button{border:0;background:none;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:var(--muted);font-weight:500}
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button[aria-current="page"]{color:var(--accent)}
 nav.tabs button[aria-current="page"] .pill{background:var(--accent-soft)}
-nav.tabs .pill{padding:3px 16px;border-radius:999px;display:grid;place-items:center}
+nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:center}
 .search{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 14px;margin-bottom:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .pcard{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:0;text-align:left;overflow:hidden;display:flex;flex-direction:column;position:relative}
@@ -77,10 +77,17 @@ nav.tabs .pill{padding:3px 16px;border-radius:999px;display:grid;place-items:cen
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
 .stat .k{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .stat .v{font-family:var(--f-display);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.summary.three{grid-template-columns:repeat(3,minmax(0,1fr))}.summary.three .v{font-size:17px}
 .section-h{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px;font-weight:600}
 .lines{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums}
 .lines .spl{color:var(--special);font-weight:500}
 .note{font-size:13px;color:var(--muted);background:var(--surface2);border-radius:12px;padding:10px 12px;line-height:1.45}
+.hero{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0 8px}
+.hero .k,.stat .k{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.hero .big{font-family:var(--f-display);font-size:38px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.hero .m,.stat .m{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{padding:8px 2px;font-size:13px}
+.bar{height:6px;background:var(--surface2);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
 .empty{text-align:center;color:var(--muted);padding:40px 12px;line-height:1.5}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,16,12,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -136,14 +143,18 @@ const ICONS={
  inventario:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>',
  historial:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h4M7 17h7"/></svg>',
  respaldo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>',
+ resumen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>',
  back:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>'
 };
-const TABS=[["vender","Ventas"],["inventario","Inventario"],["historial","Historial"],["respaldo","Respaldo"]];
+const TABS=[["resumen","Resumen"],["vender","Ventas"],["inventario","Inventario"],["historial","Historial"],["respaldo","Respaldo"]];
 const KEY="liayo-proto-v1";
 const clp=new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0});
 const nf=new Intl.NumberFormat("es-CL",{maximumFractionDigits:2});
 const money=v=>clp.format(Math.round(v));
-const unitLbl=(u,q)=>u==="lb"?"lb":(Math.abs(q)===1?"unidad":"unidades");
+const UNITS={lb:{s:"lb",one:"libra",many:"libras",dec:true,lbl:"Por libra"},kg:{s:"kg",one:"kilo",many:"kilos",dec:true,lbl:"Por kilo"},u:{s:"u",one:"unidad",many:"unidades",dec:false,lbl:"Por unidad"},L:{s:"L",one:"litro",many:"litros",dec:true,lbl:"Por litro"},paq:{s:"paq",one:"paquete",many:"paquetes",dec:false,lbl:"Por paquete"}};
+const UN=u=>UNITS[u]||UNITS.u;
+const unitLbl=(u,q)=>UN(u).dec?UN(u).s:(Math.abs(q)===1?UN(u).one:UN(u).many);
+const pct=v=>isFinite(v)?nf.format(Math.round(v*1000)/10)+"%":"—";
 const qty=(q,u)=>nf.format(q)+" "+unitLbl(u,q);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const parseNum=s=>{if(s==null)return NaN;s=String(s).trim().replace(/\s/g,"");if(!s)return NaN;
@@ -163,11 +174,11 @@ const img=p=>p.img||placeholder(p.name);
 
 function seed(){
   const P=[["Arroz grado 1","lb",42.5,1100],["Azúcar","lb",30,950],["Porotos negros","lb",18.75,1800],["Queso mantecoso","lb",6.4,6900],
-   ["Pollo trutro","lb",12.3,2600],["Aceite 1 L","u",14,2490],["Huevos (bandeja 30)","u",6,6500],["Harina","lb",25,800],["Café molido 250 g","u",3,3990]]
-   .map(([name,unit,stock,price])=>({id:uid(),name,unit,stock,price,img:null,demo:true}));
+   ["Pollo trutro","lb",12.3,2600],["Aceite 1 L","u",14,2490],["Huevos (bandeja 30)","u",6,6500],["Harina","lb",25,800],["Café molido 250 g","paq",3,3990],["Leche entera","L",20,1150]]
+   .map(([name,unit,stock,price])=>({id:uid(),name,unit,stock,price,cost:Math.round(price*(0.62+((name.length%5)*0.04))/10)*10,img:null,demo:true}));
   const by=n=>P.find(p=>p.name.startsWith(n));const sales=[];const now=new Date();
   const mk=(daysAgo,h,m,items)=>{const d=new Date(now);d.setDate(d.getDate()-daysAgo);d.setHours(h,m,0,0);if(d>now)d.setTime(now.getTime()-60000*(5+sales.length));
-    const its=items.map(([n,lines])=>{const p=by(n);return{pid:p.id,name:p.name,unit:p.unit,lines:lines.map(([q,pr])=>({qty:q,price:pr??p.price,special:pr!=null&&pr!==p.price}))}});
+    const its=items.map(([n,lines])=>{const p=by(n);return{pid:p.id,name:p.name,unit:p.unit,lines:lines.map(([q,pr])=>({qty:q,price:pr??p.price,cost:p.cost,special:pr!=null&&pr!==p.price}))}});
     sales.push({id:uid(),ts:d.getTime(),items:its,total:its.reduce((a,i)=>a+i.lines.reduce((b,l)=>b+l.qty*l.price,0),0),demo:true})};
   mk(2,9,40,[["Arroz",[[5]]],["Aceite",[[2]]]]);
   mk(2,17,5,[["Queso",[[1.5]]],["Huevos",[[1]]]]);
@@ -175,15 +186,17 @@ function seed(){
   mk(1,12,30,[["Pollo",[[4.25]]],["Harina",[[3]]],["Café",[[1]]]]);
   mk(1,19,10,[["Arroz",[[10]]]]);
   mk(0,9,5,[["Huevos",[[2,null],[1,6000]]],["Queso",[[0.75]]]]);
-  mk(0,11,45,[["Arroz",[[4,null],[1,1000]]],["Aceite",[[1]]]]);
+  mk(0,11,45,[["Arroz",[[4,null],[1,1000]]],["Aceite",[[1]]],["Leche",[[2.5]]]]);
   return{products:P,sales,v:1}}
 
 let S;try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 if(!S||!Array.isArray(S.products))S=seed();
+S.products.forEach(p=>{if(p.cost===undefined)p.cost=p.demo?Math.round(p.price*0.7/10)*10:null});
+S.sales.forEach(s=>s.items.forEach(i=>{const p=S.products.find(x=>x.id===i.pid);i.lines.forEach(l=>{if(l.cost===undefined)l.cost=p&&p.cost!=null?p.cost:null})}));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 save();
 let cart={}; // pid -> {qty, specials:[{qty,price}]}
-let view={tab:"vender",day:null,q:""};
+let view={tab:"resumen",day:null,q:"",period:"mes"};
 
 function readHash(){const h=(location.hash||"").slice(1);if(TABS.some(t=>t[0]===h)){view.tab=h;view.day=null}}
 readHash();window.addEventListener("hashchange",()=>{readHash();render()});
@@ -206,18 +219,43 @@ function render(){renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.in
     h.innerHTML=`<div style="flex:1"><div class="sub">Ventas del día</div><h1>Vender</h1></div>${demo}`;
     const q=view.q.toLowerCase();const ps=S.products.filter(p=>p.name.toLowerCase().includes(q));
     m.innerHTML=`<input class="search" id="q" type="search" placeholder="Buscar producto" value="${esc(view.q)}" aria-label="Buscar producto">`+
-      (ps.length?`<div class="grid">${ps.map(p=>`<button class="pcard" data-id="${p.id}"><img src="${img(p)}" alt="">${cart[p.id]?`<span class="inCart">${nf.format(cart[p.id].qty)} ${p.unit==="lb"?"lb":"u"}</span>`:""}<div class="b"><span class="n">${esc(p.name)}</span><span class="p">${money(p.price)}<small style="font-weight:500;color:var(--muted)"> / ${p.unit==="lb"?"lb":"unidad"}</small></span><span class="s">Quedan ${qty(p.stock,p.unit)}</span></div></button>`).join("")}</div>`
+      (ps.length?`<div class="grid">${ps.map(p=>`<button class="pcard" data-id="${p.id}"><img src="${img(p)}" alt="">${cart[p.id]?`<span class="inCart">${nf.format(cart[p.id].qty)} ${UN(p.unit).s}</span>`:""}<div class="b"><span class="n">${esc(p.name)}</span><span class="p">${money(p.price)}<small style="font-weight:500;color:var(--muted)"> / ${UN(p.unit).one}</small></span><span class="s">Quedan ${qty(p.stock,p.unit)}</span></div></button>`).join("")}</div>`
       :`<div class="empty">No hay productos con ese nombre.<br>Agrégalos en Inventario.</div>`);
     const qi=$("#q");qi.oninput=()=>{view.q=qi.value;const pos=qi.selectionStart;render();const n=$("#q");n.focus();n.setSelectionRange(pos,pos)};
     m.querySelectorAll(".pcard").forEach(b=>b.onclick=()=>sellSheet(b.dataset.id));
     const {n,t}=cartTotals();
     if(n)x.innerHTML=`<button class="cartbar" id="cb"><span>Ver venta · ${n} ${n===1?"producto":"productos"}</span><span class="t">${money(t)}</span></button>`,$("#cb").onclick=cartSheet;
   }
+  else if(view.tab==="resumen"){
+    const P=[["hoy","Hoy"],["7d","7 días"],["mes","Este mes"],["todo","Todo"]];const now=new Date();
+    const from={hoy:new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),"7d":new Date(now.getFullYear(),now.getMonth(),now.getDate()-6).getTime(),mes:new Date(now.getFullYear(),now.getMonth(),1).getTime(),todo:0}[view.period];
+    const sales=S.sales.filter(s=>s.ts>=from);const st=stats(sales);
+    const inv=S.products.reduce((a,p)=>a+p.stock*(p.cost||0),0),invV=S.products.reduce((a,p)=>a+(p.cost!=null?p.stock*p.price:0),0);
+    const noCost=S.products.filter(p=>p.cost==null).length;
+    const rows=Object.values(st.by).sort((a,b)=>b.profit-a.profit);const mx=Math.max(1,...rows.map(r=>Math.abs(r.profit)));
+    h.innerHTML=`<div style="flex:1"><div class="sub">Tu tienda</div><h1>Resumen</h1></div>${demo}`;
+    m.innerHTML=`<div class="seg four" role="group" aria-label="Periodo">${P.map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${view.period===k}">${l}</button>`).join("")}</div>
+      <div class="hero"><div class="k">Ganancia</div><div class="big" style="color:${st.profit<0?"var(--danger)":"var(--accent)"}">${money(st.profit)}</div>
+        <div class="m">de ${money(st.sold)} vendidos · margen ${pct(st.soldC?st.profit/st.soldC:NaN)}</div></div>
+      <div class="summary"><div class="stat"><div class="k">Ventas</div><div class="v">${money(st.sold)}</div><div class="m">${sales.length} ${sales.length===1?"venta":"ventas"}</div></div>
+        <div class="stat"><div class="k">Costo de lo vendido</div><div class="v">${money(st.cost)}</div><div class="m">lo que te costó</div></div>
+        <div class="stat"><div class="k">Inversión en bodega</div><div class="v">${money(inv)}</div><div class="m">stock a precio de compra</div></div>
+        <div class="stat"><div class="k">Ganancia por vender</div><div class="v">${money(invV-inv)}</div><div class="m">si vendes todo el stock</div></div></div>
+      ${st.missing?`<p class="note" style="margin-bottom:12px"><span class="chip sp">Atención</span> ${money(st.missing)} en ventas de productos sin precio de compra no cuentan en la ganancia.</p>`:""}
+      <div class="section-h">Ganancia por producto</div>
+      ${rows.length?`<div class="list">${rows.map(r=>{const p=S.products.find(x=>x.id===r.pid)||{name:r.name};return `<div class="row prod"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(r.name)}</span>
+        <span class="m">${qty(+r.qty.toFixed(3),r.unit)} · vendido ${money(r.sold)}${r.hasCost?" · costo "+money(r.cost):""}</span>
+        ${r.hasCost?`<div class="bar"><i style="width:${Math.max(2,Math.abs(r.profit)/mx*100)}%;background:${r.profit<0?"var(--danger)":"var(--accent)"}"></i></div>`:""}</div>
+        <div class="r">${r.hasCost?`<span style="color:${r.profit<0?"var(--danger)":"var(--ink)"}">${money(r.profit)}</span><br><span class="chip ok">${pct(r.profit/r.soldC)}</span>`:'<span class="chip sp">Sin costo</span>'}</div></div>`}).join("")}</div>`
+       :`<div class="empty">No hay ventas en este periodo.</div>`}
+      ${noCost?`<p class="note" style="margin-top:12px">${noCost} ${noCost===1?"producto no tiene":"productos no tienen"} precio de compra. Agrégalo en Inventario para ver su ganancia.</p>`:""}`;
+    m.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{view.period=b.dataset.p;render()});
+  }
   else if(view.tab==="inventario"){
     h.innerHTML=`<div style="flex:1"><div class="sub">${S.products.length} productos</div><h1>Inventario</h1></div>${demo}`;
-    const val=S.products.reduce((a,p)=>a+p.stock*p.price,0);const low=S.products.filter(p=>p.stock<5).length;
-    m.innerHTML=`<div class="summary"><div class="stat"><div class="k">Valor en bodega</div><div class="v">${money(val)}</div></div><div class="stat"><div class="k">Stock bajo</div><div class="v">${low}</div></div></div>
-      <div class="list">${S.products.map(p=>`<button class="row" data-id="${p.id}"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(p.name)}</span><span class="m">${money(p.price)} / ${p.unit==="lb"?"lb":"unidad"}</span></div><div class="r">${qty(p.stock,p.unit)}<br>${p.stock<5?'<span class="chip low">Stock bajo</span>':'<span class="chip ok">'+(p.unit==="lb"?"Por libra":"Por unidad")+'</span>'}</div></button>`).join("")}</div><div style="height:70px"></div>`;
+    const val=S.products.reduce((a,p)=>a+p.stock*(p.cost||0),0);const low=S.products.filter(p=>p.stock<5).length;
+    m.innerHTML=`<div class="summary"><div class="stat"><div class="k">Invertido en bodega</div><div class="v">${money(val)}</div></div><div class="stat"><div class="k">Stock bajo</div><div class="v">${low}</div></div></div>
+      <div class="list">${S.products.map(p=>`<button class="row" data-id="${p.id}"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(p.name)}</span><span class="m">${p.cost!=null?"Compra "+money(p.cost)+" · ":'<span style="color:var(--special)">Sin precio de compra</span> · '}Venta ${money(p.price)} / ${UN(p.unit).s}</span></div><div class="r">${qty(p.stock,p.unit)}<br>${p.stock<5?'<span class="chip low">Stock bajo</span>':'<span class="chip ok">'+UN(p.unit).lbl+'</span>'}</div></button>`).join("")}</div><div style="height:70px"></div>`;
     m.querySelectorAll(".row").forEach(b=>b.onclick=()=>productSheet(b.dataset.id));
     x.innerHTML=`<button class="fab" id="add"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Producto</button>`;$("#add").onclick=()=>productSheet(null);
   }
@@ -227,8 +265,8 @@ function render(){renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.in
     $("#bk").onclick=()=>{view.day=null;render()};
     const agg={};sales.forEach(s=>s.items.forEach(i=>{const a=agg[i.pid+i.name]||(agg[i.pid+i.name]={name:i.name,unit:i.unit,pid:i.pid,lines:{},total:0,qty:0});
       i.lines.forEach(l=>{const key=l.price+"|"+l.special;const e=a.lines[key]||(a.lines[key]={price:l.price,special:l.special,qty:0});e.qty+=l.qty;a.qty+=l.qty;a.total+=l.qty*l.price})}));
-    const total=sales.reduce((a,s)=>a+s.total,0);const arr=Object.values(agg).sort((a,b)=>b.total-a.total);
-    m.innerHTML=`<div class="summary"><div class="stat"><div class="k">Total vendido</div><div class="v">${money(total)}</div></div><div class="stat"><div class="k">Ventas</div><div class="v">${sales.length}</div></div></div>
+    const total=sales.reduce((a,s)=>a+s.total,0);const st=stats(sales);const arr=Object.values(agg).sort((a,b)=>b.total-a.total);
+    m.innerHTML=`<div class="summary three"><div class="stat"><div class="k">Vendido</div><div class="v">${money(total)}</div></div><div class="stat"><div class="k">Ganancia</div><div class="v" style="color:var(--accent)">${money(st.profit)}</div></div><div class="stat"><div class="k">Ventas</div><div class="v">${sales.length}</div></div></div>
       <div class="section-h">Productos vendidos</div>
       <div class="list">${arr.map(a=>{const p=S.products.find(x=>x.id===a.pid)||{name:a.name};return `<div class="row"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(a.name)}</span><div class="lines">${Object.values(a.lines).sort((x,y)=>x.special-y.special).map(l=>`<span class="${l.special?"spl":""}">${qty(+l.qty.toFixed(3),a.unit)} × ${money(l.price)}${l.special?" · precio especial":""}</span>`).join("")}</div></div><div class="r">${money(a.total)}</div></div>`}).join("")}</div>
       <div class="section-h">Ventas una por una</div>
@@ -266,34 +304,39 @@ function render(){renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.in
   }
 }
 
+function stats(sales){const r={sold:0,cost:0,profit:0,soldC:0,missing:0,by:{}};
+  sales.forEach(s=>s.items.forEach(i=>{const b=r.by[i.pid]||(r.by[i.pid]={pid:i.pid,name:i.name,unit:i.unit,qty:0,sold:0,soldC:0,cost:0,profit:0,hasCost:false});
+    i.lines.forEach(l=>{const v=l.qty*l.price;r.sold+=v;b.qty+=l.qty;b.sold+=v;
+      if(l.cost!=null){const c=l.qty*l.cost;r.cost+=c;r.soldC+=v;r.profit+=v-c;b.cost+=c;b.soldC+=v;b.profit+=v-c;b.hasCost=true}else r.missing+=v})}));return r}
+
 function openSheet(html){const L=$("#layer");L.innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
   $("#scrim").onclick=e=>{if(e.target.id==="scrim")closeSheet()};return L.querySelector(".sheet")}
 function closeSheet(){$("#layer").innerHTML=""}
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 
-function sellSheet(pid){const p=S.products.find(x=>x.id===pid);const c=cart[pid]?JSON.parse(JSON.stringify(cart[pid])):{qty:p.unit==="lb"?1:1,specials:[]};
-  const u=p.unit==="lb"?"lb":"unidades";
+function sellSheet(pid){const p=S.products.find(x=>x.id===pid);const c=cart[pid]?JSON.parse(JSON.stringify(cart[pid])):{qty:1,specials:[]};
+  const u=UN(p.unit).dec?UN(p.unit).s:UN(p.unit).many;
   const sh=openSheet(`<h2><img src="${img(p)}" alt="">${esc(p.name)}</h2>
    <div class="field"><label for="sq">Cantidad total (${u})</label><input class="inp" id="sq" inputmode="decimal" value="${nf.format(c.qty)}">
-   <div class="quick">${(p.unit==="lb"?[0.25,0.5,1,2,5]:[1,2,3,6]).map(v=>`<button data-v="${v}">${nf.format(v)} ${p.unit==="lb"?"lb":"u"}</button>`).join("")}</div></div>
-   <p class="note" style="margin:0 0 10px">Precio de venta: <b>${money(p.price)}</b> por ${p.unit==="lb"?"libra":"unidad"}. Quedan ${qty(p.stock,p.unit)}.</p>
+   <div class="quick">${(UN(p.unit).dec?[0.25,0.5,1,2,5]:[1,2,3,6]).map(v=>`<button data-v="${v}">${nf.format(v)} ${UN(p.unit).s}</button>`).join("")}</div></div>
+   <p class="note" style="margin:0 0 10px">Precio de venta: <b>${money(p.price)}</b> por ${UN(p.unit).one}. Quedan ${qty(p.stock,p.unit)}.</p>
    <div id="sps"></div>
    <button class="btn sp" id="addsp">Vendí alguno a otro precio</button>
    <div class="breakdown" id="bd"></div><div class="err" id="er"></div>
    <div class="btns"><button class="btn" id="ok">${cart[pid]?"Actualizar en la venta":"Agregar a la venta"}</button>${cart[pid]?'<button class="btn danger" id="rm">Quitar de la venta</button>':""}</div>`);
   const sq=sh.querySelector("#sq");
-  const drawSp=()=>{sh.querySelector("#sps").innerHTML=c.specials.map((s,i)=>`<div class="sprow"><div class="field" style="margin:0"><label for="spq${i}">Cantidad (${u})</label><input class="inp" id="spq${i}" data-i="${i}" data-f="qty" inputmode="decimal" value="${s.qty?nf.format(s.qty):""}"></div><div class="field" style="margin:0"><label for="spp${i}">Precio por ${p.unit==="lb"?"lb":"unidad"}</label><input class="inp" id="spp${i}" data-i="${i}" data-f="price" inputmode="numeric" value="${s.price?s.price:""}"></div><button class="x" data-x="${i}" aria-label="Quitar precio especial">×</button></div>`).join("");
+  const drawSp=()=>{sh.querySelector("#sps").innerHTML=c.specials.map((s,i)=>`<div class="sprow"><div class="field" style="margin:0"><label for="spq${i}">Cantidad (${u})</label><input class="inp" id="spq${i}" data-i="${i}" data-f="qty" inputmode="decimal" value="${s.qty?nf.format(s.qty):""}"></div><div class="field" style="margin:0"><label for="spp${i}">Precio por ${UN(p.unit).one}</label><input class="inp" id="spp${i}" data-i="${i}" data-f="price" inputmode="numeric" value="${s.price?s.price:""}"></div><button class="x" data-x="${i}" aria-label="Quitar precio especial">×</button></div>`).join("");
     sh.querySelectorAll("#sps input").forEach(inp=>inp.oninput=()=>{const v=parseNum(inp.value);c.specials[+inp.dataset.i][inp.dataset.f]=isNaN(v)?0:v;calc()});
     sh.querySelectorAll("#sps .x").forEach(b=>b.onclick=()=>{c.specials.splice(+b.dataset.x,1);drawSp();calc()})};
   const calc=()=>{const v=parseNum(sq.value);c.qty=isNaN(v)?0:v;const spq=c.specials.reduce((a,s)=>a+(s.qty||0),0);let err="";
-    if(c.qty<=0)err="Escribe una cantidad mayor que cero.";else if(p.unit==="u"&&!Number.isInteger(c.qty))err="Este producto se vende por unidad: usa números enteros.";
+    if(c.qty<=0)err="Escribe una cantidad mayor que cero.";else if(!UN(p.unit).dec&&!Number.isInteger(c.qty))err="Este producto se vende por "+UN(p.unit).one+": usa números enteros.";
     else if(spq>c.qty+1e-9)err="Las cantidades a precio especial suman más que el total.";else if(c.qty>p.stock+1e-9)err="Solo quedan "+qty(p.stock,p.unit)+" en inventario.";
     else if(c.specials.some(s=>!(s.qty>0)||!(s.price>0)))err="Completa cantidad y precio de cada precio especial.";
     const lines=splitLines(p,{qty:c.qty,specials:c.specials.filter(s=>s.qty>0)});
     sh.querySelector("#bd").innerHTML=lines.map(l=>`<div><span class="${l.special?"spl":""}">${qty(+l.qty.toFixed(3),p.unit)} × ${money(l.price)}${l.special?" (especial)":""}</span><span>${money(l.qty*l.price)}</span></div>`).join("")+`<div class="tot"><span>Total</span><span>${money(lines.reduce((a,l)=>a+l.qty*l.price,0))}</span></div>`;
     sh.querySelector("#er").textContent=err;sh.querySelector("#ok").disabled=!!err;sh.querySelector("#ok").style.opacity=err?.5:1;return!err};
   sq.oninput=calc;sh.querySelectorAll(".quick button").forEach(b=>b.onclick=()=>{sq.value=nf.format(+b.dataset.v);calc()});
-  sh.querySelector("#addsp").onclick=()=>{c.specials.push({qty:p.unit==="lb"?0:1,price:0});drawSp();calc();sh.querySelector(`#spp${c.specials.length-1}`).focus()};
+  sh.querySelector("#addsp").onclick=()=>{c.specials.push({qty:UN(p.unit).dec?0:1,price:0});drawSp();calc();sh.querySelector(`#spp${c.specials.length-1}`).focus()};
   sh.querySelector("#ok").onclick=()=>{if(!calc())return;cart[pid]={qty:c.qty,specials:c.specials.map(s=>({qty:s.qty,price:Math.round(s.price)}))};closeSheet();render()};
   const rm=sh.querySelector("#rm");if(rm)rm.onclick=()=>{delete cart[pid];closeSheet();render()};
   drawSp();calc()}
@@ -305,24 +348,28 @@ function cartSheet(){const ids=Object.keys(cart);const {t}=cartTotals();
     <div class="btns"><button class="btn" id="pay">Cobrar ${money(t)}</button><button class="btn ghost" id="clr">Vaciar venta</button></div>`);
   sh.querySelectorAll(".row").forEach(b=>b.onclick=()=>sellSheet(b.dataset.id));
   sh.querySelector("#clr").onclick=()=>{cart={};closeSheet();render()};
-  sh.querySelector("#pay").onclick=()=>{const items=ids.map(pid=>{const p=S.products.find(x=>x.id===pid);p.stock=+(p.stock-cart[pid].qty).toFixed(3);return{pid,name:p.name,unit:p.unit,lines:splitLines(p,cart[pid])}});
+  sh.querySelector("#pay").onclick=()=>{const items=ids.map(pid=>{const p=S.products.find(x=>x.id===pid);p.stock=+(p.stock-cart[pid].qty).toFixed(3);return{pid,name:p.name,unit:p.unit,lines:splitLines(p,cart[pid]).map(l=>({...l,cost:p.cost??null}))}});
     S.sales.push({id:uid(),ts:Date.now(),items,total:t});cart={};save();closeSheet();render();toast("Venta guardada: "+money(t))}}
 
 function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;const p=ex?{...ex}:{id:uid(),name:"",unit:"lb",stock:0,price:0,img:null};
   const sh=openSheet(`<h2>${ex?"Editar producto":"Nuevo producto"}</h2>
    <div class="field"><span class="lbl">Foto</span><div class="photo"><img id="pv" src="${img(p.name?p:{name:"?"})}" alt=""><label class="pick" for="ph">${p.img?"Cambiar foto":"Tomar o elegir foto"}</label><input id="ph" type="file" accept="image/*" capture="environment"></div></div>
    <div class="field"><label for="pn">Nombre</label><input class="inp" id="pn" value="${esc(p.name)}" placeholder="Ej: Arroz grado 1"></div>
-   <div class="field"><span class="lbl">Se vende</span><div class="seg" role="group"><button type="button" data-u="lb" aria-pressed="${p.unit==="lb"}">Por libra</button><button type="button" data-u="u" aria-pressed="${p.unit==="u"}">Por unidad</button></div></div>
-   <div class="two"><div class="field"><label for="pp" id="ppl">Precio de venta</label><input class="inp" id="pp" inputmode="numeric" value="${p.price||""}" placeholder="0"></div>
-   <div class="field"><label for="ps" id="psl">Cantidad</label><input class="inp" id="ps" inputmode="decimal" value="${ex?nf.format(p.stock):""}" placeholder="0"></div></div>
+   <div class="field"><label for="pu">Medida</label><select class="inp" id="pu">${Object.entries(UNITS).map(([k,v])=>`<option value="${k}" ${p.unit===k?"selected":""}>${v.lbl} (${v.s})</option>`).join("")}</select></div>
+   <div class="two"><div class="field"><label for="pc" id="pcl">Precio de compra</label><input class="inp" id="pc" inputmode="numeric" value="${p.cost!=null?p.cost:""}" placeholder="0"></div>
+   <div class="field"><label for="pp" id="ppl">Precio de venta</label><input class="inp" id="pp" inputmode="numeric" value="${p.price||""}" placeholder="0"></div></div>
+   <p class="note" id="mg" style="margin:-2px 0 12px"></p>
+   <div class="field"><label for="ps" id="psl">Cantidad</label><input class="inp" id="ps" inputmode="decimal" value="${ex?nf.format(p.stock):""}" placeholder="0"></div>
    <div class="err" id="er"></div>
    <div class="btns"><button class="btn" id="sv">${ex?"Guardar cambios":"Agregar al inventario"}</button>${ex?'<button class="btn danger" id="del">Eliminar producto</button>':""}</div>`);
-  const lbls=()=>{sh.querySelector("#ppl").textContent="Precio por "+(p.unit==="lb"?"libra":"unidad");sh.querySelector("#psl").textContent="Cantidad ("+(p.unit==="lb"?"lb, con decimales":"unidades")+")"};lbls();
-  sh.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{p.unit=b.dataset.u;sh.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));lbls()});
+  const mg=()=>{const c=parseNum(sh.querySelector("#pc").value),v=parseNum(sh.querySelector("#pp").value);const e=sh.querySelector("#mg");
+    if(c>0&&v>0){const g=v-c;e.innerHTML=`Ganancia por ${UN(p.unit).one}: <b style="color:${g<0?"var(--danger)":"var(--accent)"}">${money(g)}</b> (${pct(g/v)} del precio de venta)`}else e.textContent="Con el precio de compra la app calcula tu ganancia e inversión."};
+  const lbls=()=>{const U=UN(p.unit);sh.querySelector("#pcl").textContent="Compra por "+U.one;sh.querySelector("#ppl").textContent="Venta por "+U.one;sh.querySelector("#psl").textContent="Cantidad ("+(U.dec?U.s+", con decimales":U.many)+")";mg()};lbls();
+  sh.querySelector("#pu").onchange=e=>{p.unit=e.target.value;lbls()};sh.querySelector("#pc").oninput=mg;sh.querySelector("#pp").oninput=mg;
   sh.querySelector("#pn").oninput=e=>{if(!p.img)sh.querySelector("#pv").src=placeholder(e.target.value||"?")};
   sh.querySelector("#ph").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=320,cv=document.createElement("canvas");const k=Math.min(1,s/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);p.img=cv.toDataURL("image/jpeg",.78);sh.querySelector("#pv").src=p.img};im.src=r.result};r.readAsDataURL(f)};
-  sh.querySelector("#sv").onclick=()=>{p.name=sh.querySelector("#pn").value.trim();p.price=Math.round(parseNum(sh.querySelector("#pp").value));p.stock=parseNum(sh.querySelector("#ps").value||"0");
-    let err="";if(!p.name)err="Escribe el nombre del producto.";else if(!(p.price>0))err="Escribe un precio de venta mayor que cero.";else if(isNaN(p.stock)||p.stock<0)err="La cantidad debe ser un número (puede tener decimales).";else if(p.unit==="u"&&!Number.isInteger(p.stock))err="Por unidad, la cantidad debe ser un número entero.";
+  sh.querySelector("#sv").onclick=()=>{p.name=sh.querySelector("#pn").value.trim();p.price=Math.round(parseNum(sh.querySelector("#pp").value));const cv=parseNum(sh.querySelector("#pc").value);p.cost=isNaN(cv)?null:Math.round(cv);p.stock=parseNum(sh.querySelector("#ps").value||"0");
+    let err="";if(!p.name)err="Escribe el nombre del producto.";else if(!(p.price>0))err="Escribe un precio de venta mayor que cero.";else if(p.cost!=null&&p.cost<0)err="El precio de compra no puede ser negativo.";else if(isNaN(p.stock)||p.stock<0)err="La cantidad debe ser un número (puede tener decimales).";else if(!UN(p.unit).dec&&!Number.isInteger(p.stock))err="Por "+UN(p.unit).one+", la cantidad debe ser un número entero.";
     sh.querySelector("#er").textContent=err;if(err)return;delete p.demo;
     if(ex)Object.assign(ex,p);else S.products.unshift(p);save();closeSheet();render();toast(ex?"Producto actualizado":"Producto agregado")};
   const del=sh.querySelector("#del");if(del){let armed=false;del.onclick=()=>{if(!armed){armed=true;del.textContent="Toca otra vez para eliminar";return}S.products=S.products.filter(x=>x.id!==pid);delete cart[pid];save();closeSheet();render();toast("Producto eliminado")}}
