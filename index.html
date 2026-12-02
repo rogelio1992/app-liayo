@@ -122,7 +122,8 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .err{color:var(--danger);font-size:13px;min-height:1em}
 .photo{display:flex;gap:12px;align-items:center}
 .photo img{width:72px;height:72px;border-radius:12px;object-fit:cover;background:var(--surface2)}
-.photo label.pick{border:1px dashed var(--line);border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px}
+.picks{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.photo label.pick{text-align:center;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px}
 .photo input{position:absolute;opacity:0;width:1px;height:1px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:500;z-index:40;max-width:90%}
 .demo{font-size:11px;background:var(--special-soft);color:var(--special);padding:3px 8px;border-radius:999px;font-weight:600;white-space:nowrap}
@@ -358,7 +359,7 @@ function cartSheet(){const ids=Object.keys(cart);const {t}=cartTotals();
 
 function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;const p=ex?{...ex}:{id:uid(),name:"",unit:"lb",stock:0,price:0,img:null};
   const sh=openSheet(`<h2>${ex?"Editar producto":"Nuevo producto"}</h2>
-   <div class="field"><span class="lbl">Foto</span><div class="photo"><img id="pv" src="${img(p.name?p:{name:"?"})}" alt=""><label class="pick" for="ph">${p.img?"Cambiar foto":"Tomar o elegir foto"}</label><input id="ph" type="file" accept="image/*" capture="environment"></div></div>
+   <div class="field"><span class="lbl">Foto</span><div class="photo"><img id="pv" src="${img(p.name?p:{name:"?"})}" alt=""><div class="picks"><label class="pick" for="ph">Tomar foto</label><input id="ph" type="file" accept="image/*" capture="environment"><label class="pick" for="pg">Elegir de la galería</label><input id="pg" type="file" accept="image/*"></div></div></div>
    <div class="field"><label for="pn">Nombre</label><input class="inp" id="pn" value="${esc(p.name)}" placeholder="Ej: Arroz grado 1"></div>
    <div class="field"><label for="pu">Medida</label><select class="inp" id="pu">${Object.entries(UNITS).map(([k,v])=>`<option value="${k}" ${p.unit===k?"selected":""}>${v.lbl} (${v.s})</option>`).join("")}</select></div>
    <div class="two"><div class="field"><label for="pc" id="pcl">Precio de compra</label><input class="inp" id="pc" inputmode="numeric" value="${p.cost!=null?p.cost:""}" placeholder="0"></div>
@@ -372,7 +373,7 @@ function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;cons
   const lbls=()=>{const U=UN(p.unit);sh.querySelector("#pcl").textContent="Compra por "+U.one;sh.querySelector("#ppl").textContent="Venta por "+U.one;sh.querySelector("#psl").textContent="Cantidad ("+(U.dec?U.s+", con decimales":U.many)+")";mg()};lbls();
   sh.querySelector("#pu").onchange=e=>{p.unit=e.target.value;lbls()};sh.querySelector("#pc").oninput=mg;sh.querySelector("#pp").oninput=mg;
   sh.querySelector("#pn").oninput=e=>{if(!p.img)sh.querySelector("#pv").src=placeholder(e.target.value||"?")};
-  sh.querySelector("#ph").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=320,cv=document.createElement("canvas");const k=Math.min(1,s/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);p.img=cv.toDataURL("image/jpeg",.78);sh.querySelector("#pv").src=p.img};im.src=r.result};r.readAsDataURL(f)};
+  const onPick=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=320,cv=document.createElement("canvas");const k=Math.min(1,s/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);p.img=cv.toDataURL("image/jpeg",.78);sh.querySelector("#pv").src=p.img};im.src=r.result};r.readAsDataURL(f)};sh.querySelector("#ph").onchange=onPick;sh.querySelector("#pg").onchange=onPick;
   sh.querySelector("#sv").onclick=()=>{p.name=sh.querySelector("#pn").value.trim();p.price=Math.round(parseNum(sh.querySelector("#pp").value));const cv=parseNum(sh.querySelector("#pc").value);p.cost=isNaN(cv)?null:Math.round(cv);p.stock=parseNum(sh.querySelector("#ps").value||"0");
     let err="";if(!p.name)err="Escribe el nombre del producto.";else if(!(p.price>0))err="Escribe un precio de venta mayor que cero.";else if(p.cost!=null&&p.cost<0)err="El precio de compra no puede ser negativo.";else if(isNaN(p.stock)||p.stock<0)err="La cantidad debe ser un número (puede tener decimales).";else if(!UN(p.unit).dec&&!Number.isInteger(p.stock))err="Por "+UN(p.unit).one+", la cantidad debe ser un número entero.";
     sh.querySelector("#er").textContent=err;if(err)return;delete p.demo;
