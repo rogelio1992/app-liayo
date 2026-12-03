@@ -100,6 +100,7 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .seller-h{display:flex;align-items:center;gap:10px;padding:2px 2px 0}.seller-h .mid{flex:1;min-width:0;display:flex;flex-direction:column}.seller-h .n{font-weight:600}.seller-h .m{font-size:13px;color:var(--muted)}.seller-h .r{font-family:var(--f-display);font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
 .avatar{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;flex:none}
 .linkbtn{border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;padding:2px 4px;text-decoration:underline}
+.linkbtn.del{color:var(--danger)}
 .rename{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-top:-2px}
 .empty{text-align:center;color:var(--muted);padding:40px 12px;line-height:1.5}
 /* sheet */
@@ -425,6 +426,11 @@ function bindCloud(){const g=id=>document.getElementById(id);
   if(g("cin"))g("cin").onclick=()=>auth("in");if(g("cup"))g("cup").onclick=()=>auth("up");
   if(g("csync"))g("csync").onclick=()=>cloudSync();
   if(g("crefresh"))g("crefresh").onclick=()=>cloudSync();
+  document.querySelectorAll("[data-del]").forEach(b=>{let armed=false;b.onclick=async()=>{
+    if(!armed){armed=true;b.textContent="Toca otra vez para eliminar";setTimeout(()=>{if(b.isConnected&&!b.disabled){armed=false;b.textContent="Eliminar"}},5000);return}
+    b.disabled=true;b.textContent="Eliminando…";const r=await CLOUD.sb.rpc("delete_user",{p_user:b.dataset.del});
+    if(r.error){b.disabled=false;armed=false;b.textContent="Eliminar";toast(errMsg(r.error));return}
+    toast("Usuario eliminado");loadTeam()}});
   document.querySelectorAll("[data-rename]").forEach(b=>b.onclick=()=>{const row=b.closest(".row");const nx=row.nextElementSibling;if(nx&&nx.classList.contains("rename"))return;
     const box=document.createElement("div");box.className="rename";const id="nm"+Math.random().toString(36).slice(2,7);
     box.innerHTML=`<label class="lbl" for="${id}">Nombre para reconocerlo</label><input class="inp" id="${id}" maxlength="40" placeholder="Ej: María" value="${esc(b.dataset.cur)}"><div class="two"><button class="btn ghost" data-x>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`;
@@ -456,8 +462,8 @@ function renderGate(){$("#tabs").hidden=true;$("#extra").innerHTML="";$("#hdr").
   m.innerHTML=top+body;bindCloud()}
 async function loadTeam(){const r=await CLOUD.sb.from("profiles").select("user_id,email,name,role,created_at").order("created_at");if(r.error){toast(errMsg(r.error));return}CLOUD.team=r.data;if(view.tab==="respaldo"&&!$("#layer").innerHTML)render()}
 function teamHTML(){if(!CLOUD.user||!isAdmin())return "";const T=CLOUD.team;const lbl={admin:"Administrador",vendedor:"Vendedor",pendiente:"Pendiente"};
-  return '<div class="section-h">Equipo</div>'+(!T?'<p class="note">Cargando…</p>':`<div class="list">${T.map(u=>`<div class="row" style="cursor:default"><div class="mid"><span class="n">${esc(u.name||u.email||"(sin correo)")}</span>${u.name?`<span class="m">${esc(u.email||"")}</span>`:""}<span class="m"><span class="chip ${u.role==="pendiente"?"sp":"ok"}">${lbl[u.role]||u.role}</span> <button class="linkbtn" data-rename="${esc(u.user_id)}" data-cur="${esc(u.name||"")}">${u.name?"Cambiar nombre":"Poner nombre"}</button></span></div>${u.role==="pendiente"?`<button class="btn mini" data-role="vendedor" data-u="${esc(u.user_id)}">Aprobar</button>`:u.role==="vendedor"?`<button class="btn danger mini" data-role="pendiente" data-u="${esc(u.user_id)}">Quitar acceso</button>`:""}</div>`).join("")}</div>
-    <p class="note" style="margin-top:8px">Para sumar un vendedor: que abra la app en su teléfono y toque Crear cuenta. Aparecerá aquí como pendiente.</p>`)}
+  return '<div class="section-h">Equipo</div>'+(!T?'<p class="note">Cargando…</p>':`<div class="list">${T.map(u=>`<div class="row" style="cursor:default"><div class="mid"><span class="n">${esc(u.name||u.email||"(sin correo)")}</span>${u.name?`<span class="m">${esc(u.email||"")}</span>`:""}<span class="m"><span class="chip ${u.role==="pendiente"?"sp":"ok"}">${lbl[u.role]||u.role}</span> <button class="linkbtn" data-rename="${esc(u.user_id)}" data-cur="${esc(u.name||"")}">${u.name?"Cambiar nombre":"Poner nombre"}</button>${u.role!=="admin"?`<button class="linkbtn del" data-del="${esc(u.user_id)}">Eliminar</button>`:""}</span></div>${u.role==="pendiente"?`<button class="btn mini" data-role="vendedor" data-u="${esc(u.user_id)}">Aprobar</button>`:u.role==="vendedor"?`<button class="btn danger mini" data-role="pendiente" data-u="${esc(u.user_id)}">Quitar acceso</button>`:""}</div>`).join("")}</div>
+    <p class="note" style="margin-top:8px">Para sumar un vendedor: que abra la app en su teléfono y toque Crear cuenta. Aparecerá aquí como pendiente. "Quitar acceso" lo deja pendiente; "Eliminar" borra su cuenta, pero sus ventas quedan en el historial con su nombre.</p>`)}
 
 function resetAsk(kind){const z=$("#rzone");const what=kind==="todo"?"todos los productos, ventas y fotos":"todas las ventas";
   z.innerHTML=`<div class="sprow" style="grid-template-columns:1fr;background:var(--danger-soft);margin-top:10px"><p style="margin:0;color:var(--danger);font-weight:600">Vas a borrar ${what}. No se puede deshacer.</p>

@@ -81,6 +81,20 @@ begin
 end;
 $$;
 
+-- Eliminar una cuenta (solo admin). Sus ventas quedan en el historial con su nombre.
+create or replace function public.delete_user(p_user uuid)
+returns void language plpgsql security definer set search_path = public, auth as $$
+begin
+  if public.my_role() is distinct from 'admin' then
+    raise exception 'Solo el administrador puede eliminar usuarios';
+  end if;
+  if p_user = auth.uid() then
+    raise exception 'No puedes eliminar tu propia cuenta';
+  end if;
+  delete from auth.users where id = p_user;
+end;
+$$;
+
 -- Productos ---------------------------------------------------------------------
 create table if not exists public.products (
   id          text primary key,
@@ -208,6 +222,8 @@ revoke execute on function public.register_sale(text, timestamptz, numeric, json
 revoke execute on function public.set_role(uuid, text) from public, anon;
 revoke execute on function public.set_name(uuid, text) from public, anon;
 grant execute on function public.set_name(uuid, text) to authenticated;
+revoke execute on function public.delete_user(uuid) from public, anon;
+grant execute on function public.delete_user(uuid) to authenticated;
 grant execute on function public.register_sale(text, timestamptz, numeric, jsonb) to authenticated;
 grant execute on function public.set_role(uuid, text) to authenticated;
 grant execute on function public.my_role() to authenticated;
