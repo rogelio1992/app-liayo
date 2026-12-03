@@ -15,6 +15,7 @@ create table if not exists public.profiles (
   role       text not null default 'pendiente' check (role in ('admin','vendedor','pendiente')),
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists name text;
 create unique index if not exists profiles_un_solo_admin on public.profiles(role) where role = 'admin';
 
 create or replace function public.my_role()
@@ -62,6 +63,21 @@ begin
     raise exception 'No puedes cambiar tu propio rol';
   end if;
   update public.profiles set role = p_role where user_id = p_user;
+end;
+$$;
+
+-- Nombre para reconocer a cada persona (lo pone el administrador).
+-- También actualiza el nombre en sus ventas ya registradas.
+create or replace function public.set_name(p_user uuid, p_name text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v text := nullif(btrim(p_name), '');
+begin
+  if public.my_role() is distinct from 'admin' then
+    raise exception 'Solo el administrador puede cambiar nombres';
+  end if;
+  update public.profiles set name = v where user_id = p_user;
+  update public.sales s set seller_name = coalesce(v, p.email)
+    from public.profiles p where p.user_id = p_user and s.seller = p_user;
 end;
 $$;
 
@@ -165,7 +181,7 @@ begin
 
   insert into public.sales(id, ts, total, items, seller, seller_name)
   values (p_id, p_ts, p_total, p_items, auth.uid(),
-          (select email from public.profiles where user_id = auth.uid()))
+          (select coalesce(name, email) from public.profiles where user_id = auth.uid()))
   on conflict (id) do nothing;
   if not found then
     return;
@@ -190,6 +206,8 @@ $$;
 
 revoke execute on function public.register_sale(text, timestamptz, numeric, jsonb) from public, anon;
 revoke execute on function public.set_role(uuid, text) from public, anon;
+revoke execute on function public.set_name(uuid, text) from public, anon;
+grant execute on function public.set_name(uuid, text) to authenticated;
 grant execute on function public.register_sale(text, timestamptz, numeric, jsonb) to authenticated;
 grant execute on function public.set_role(uuid, text) to authenticated;
 grant execute on function public.my_role() to authenticated;
