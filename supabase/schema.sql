@@ -92,6 +92,7 @@ create table if not exists public.sales (
 );
 alter table public.sales drop column if exists owner cascade;
 alter table public.sales add column if not exists seller uuid references auth.users(id) on delete set null default auth.uid();
+alter table public.sales add column if not exists seller_name text;
 create index if not exists sales_ts_idx on public.sales(ts);
 
 -- Permisos: las tablas completas son solo del admin -------------------------------
@@ -131,7 +132,7 @@ $$;
 
 -- Ventas de hoy (hora de Cuba), sin precio de compra.
 create or replace view public.ventas_hoy as
-  select id, ts, total, public.strip_cost(items) as items, seller
+  select id, ts, total, public.strip_cost(items) as items, seller, seller_name
     from public.sales
    where ts >= (date_trunc('day', now() at time zone 'America/Havana') at time zone 'America/Havana')
      and public.my_role() in ('admin','vendedor');
@@ -162,8 +163,9 @@ begin
     raise exception 'Tu cuenta no tiene permiso para registrar ventas';
   end if;
 
-  insert into public.sales(id, ts, total, items, seller)
-  values (p_id, p_ts, p_total, p_items, auth.uid())
+  insert into public.sales(id, ts, total, items, seller, seller_name)
+  values (p_id, p_ts, p_total, p_items, auth.uid(),
+          (select email from public.profiles where user_id = auth.uid()))
   on conflict (id) do nothing;
   if not found then
     return;

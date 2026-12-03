@@ -95,6 +95,10 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .bar{height:6px;background:var(--surface2);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
 .gate{display:flex;flex-direction:column;align-items:center;gap:4px;padding:36px 0 22px;text-align:center}.gate img{border-radius:20px;box-shadow:var(--shadow)}.gate h1{font-family:var(--f-display);margin:10px 0 0;font-size:28px}.gate .m{color:var(--muted);margin:0}
 .btn.mini{width:auto;padding:9px 12px;font-size:13px;flex:none}
+.seller{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.seller .row{background:var(--bg);border-color:transparent}
+.seller-h{display:flex;align-items:center;gap:10px;padding:2px 2px 0}.seller-h .mid{flex:1;min-width:0;display:flex;flex-direction:column}.seller-h .n{font-weight:600}.seller-h .m{font-size:13px;color:var(--muted)}.seller-h .r{font-family:var(--f-display);font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;flex:none}
 .empty{text-align:center;color:var(--muted);padding:40px 12px;line-height:1.5}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,16,12,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -156,7 +160,7 @@ const ICONS={
  back:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>'
 };
 const TABS=[["resumen","Resumen"],["vender","Ventas"],["inventario","Inventario"],["historial","Historial"],["respaldo","Respaldo"]];
-const KEY="liayo-v2-cup";
+const KEY="liayo-v3";
 const nf0=new Intl.NumberFormat("es-CL",{maximumFractionDigits:0});const clp={format:v=>(v<0?"-$":"$")+nf0.format(Math.abs(v))};
 const nf=new Intl.NumberFormat("es-CL",{maximumFractionDigits:2});
 const money=v=>clp.format(Math.round(v));
@@ -188,7 +192,7 @@ function seed(){
   const by=n=>P.find(p=>p.name.startsWith(n));const sales=[];const now=new Date();
   const mk=(daysAgo,h,m,items)=>{const d=new Date(now);d.setDate(d.getDate()-daysAgo);d.setHours(h,m,0,0);if(d>now)d.setTime(now.getTime()-60000*(5+sales.length));
     const its=items.map(([n,lines])=>{const p=by(n);return{pid:p.id,name:p.name,unit:p.unit,lines:lines.map(([q,pr])=>({qty:q,price:pr??p.price,cost:p.cost,special:pr!=null&&pr!==p.price}))}});
-    sales.push({id:uid(),ts:d.getTime(),items:its,total:its.reduce((a,i)=>a+i.lines.reduce((b,l)=>b+l.qty*l.price,0),0),demo:true})};
+    sales.push({id:uid(),ts:d.getTime(),items:its,total:its.reduce((a,i)=>a+i.lines.reduce((b,l)=>b+l.qty*l.price,0),0),demo:true,sellerName:["ana@tienda","luis@tienda"][sales.length%2]})};
   mk(2,9,40,[["Arroz",[[5]]],["Aceite",[[2]]]]);
   mk(2,17,5,[["Queso",[[1.5]]],["Huevos",[[1]]]]);
   mk(1,10,15,[["Frijoles",[[3,null],[1,400]]],["Azúcar",[[2.5]]]]);
@@ -282,14 +286,17 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     const k=view.day;const sales=S.sales.filter(s=>dayKey(s.ts)===k).sort((a,b)=>a.ts-b.ts);
     h.innerHTML=`<button class="back" id="bk" aria-label="Volver">${ICONS.back}</button><div style="flex:1;min-width:0"><div class="sub">Detalle del día</div><h1 style="font-size:20px">${esc(dayName(k))}</h1></div>`;
     $("#bk").onclick=()=>{view.day=null;render()};
-    const agg={};sales.forEach(s=>s.items.forEach(i=>{const a=agg[i.pid+i.name]||(agg[i.pid+i.name]={name:i.name,unit:i.unit,pid:i.pid,lines:{},total:0,qty:0});
-      i.lines.forEach(l=>{const key=l.price+"|"+l.special;const e=a.lines[key]||(a.lines[key]={price:l.price,special:l.special,qty:0});e.qty+=l.qty;a.qty+=l.qty;a.total+=l.qty*l.price})}));
-    const total=sales.reduce((a,s)=>a+s.total,0);const st=stats(sales);const arr=Object.values(agg).sort((a,b)=>b.total-a.total);
+    const total=sales.reduce((a,s)=>a+s.total,0);const st=stats(sales);
+    const groups={};sales.forEach(s=>{const k=s.sellerName||s.seller||"";const g=groups[k]||(groups[k]={name:sellerLabel(s),sales:[],total:0});g.sales.push(s);g.total+=s.total});
+    const G=Object.values(groups).sort((a,b)=>b.total-a.total);
+    const prodRows=ss=>aggProducts(ss).map(a=>{const p=S.products.find(x=>x.id===a.pid)||{name:a.name};return `<div class="row"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(a.name)}</span><div class="lines">${Object.values(a.lines).sort((x,y)=>x.special-y.special).map(l=>`<span class="${l.special?"spl":""}">${qty(+l.qty.toFixed(3),a.unit)} × ${money(l.price)}${l.special?" · precio especial":""}</span>`).join("")}</div></div><div class="r">${money(a.total)}</div></div>`}).join("");
     m.innerHTML=`<div class="summary ${isAdmin()?"three":""}"><div class="stat"><div class="k">Vendido</div><div class="v">${money(total)}</div></div>${isAdmin()?`<div class="stat"><div class="k">Ganancia</div><div class="v" style="color:var(--accent)">${money(st.profit)}</div></div>`:""}<div class="stat"><div class="k">Ventas</div><div class="v">${sales.length}</div></div></div>
-      <div class="section-h">Productos vendidos</div>
-      <div class="list">${arr.map(a=>{const p=S.products.find(x=>x.id===a.pid)||{name:a.name};return `<div class="row"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(a.name)}</span><div class="lines">${Object.values(a.lines).sort((x,y)=>x.special-y.special).map(l=>`<span class="${l.special?"spl":""}">${qty(+l.qty.toFixed(3),a.unit)} × ${money(l.price)}${l.special?" · precio especial":""}</span>`).join("")}</div></div><div class="r">${money(a.total)}</div></div>`}).join("")}</div>
+      <div class="section-h">Por vendedor</div>
+      <div class="list">${G.map(g=>`<section class="seller"><div class="seller-h"><span class="avatar" aria-hidden="true">${esc((g.name[0]||"?").toUpperCase())}</span><div class="mid"><span class="n">${esc(g.name)}</span><span class="m">${g.sales.length} ${g.sales.length===1?"venta":"ventas"}${isAdmin()?" · ganancia "+money(stats(g.sales).profit):""}</span></div><div class="r">${money(g.total)}</div></div>
+        <div class="list">${prodRows(g.sales)}</div></section>`).join("")}</div>
+      ${G.length>1?`<div class="section-h">Todos los productos del día</div><div class="list">${prodRows(sales)}</div>`:""}
       <div class="section-h">Ventas una por una</div>
-      <div class="list">${sales.map(s=>`<div class="row" style="align-items:flex-start"><div class="mid"><span class="n">${hour(s.ts)}</span><div class="lines">${s.items.map(i=>i.lines.map(l=>`<span class="${l.special?"spl":""}">${esc(i.name)}: ${qty(l.qty,i.unit)} × ${money(l.price)}</span>`).join("")).join("")}</div></div><div class="r">${money(s.total)}</div></div>`).join("")}</div>`;
+      <div class="list">${sales.map(s=>`<div class="row" style="align-items:flex-start"><div class="mid"><span class="n">${hour(s.ts)} · ${esc(sellerLabel(s))}</span><div class="lines">${s.items.map(i=>i.lines.map(l=>`<span class="${l.special?"spl":""}">${esc(i.name)}: ${qty(l.qty,i.unit)} × ${money(l.price)}</span>`).join("")).join("")}</div></div><div class="r">${money(s.total)}</div></div>`).join("")}</div>`;
   }
   else if(view.tab==="historial"){
     h.innerHTML=`<div style="flex:1"><div class="sub">Ventas por día</div><h1>Historial</h1></div>${demo}`;
@@ -367,17 +374,17 @@ async function runOp(op){const sb=CLOUD.sb,now=new Date().toISOString();
   else if(op.t==="sale"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
     const r=await sb.rpc("register_sale",{p_id:x.id,p_ts:new Date(x.ts).toISOString(),p_total:x.total,p_items:x.items});if(r.error)throw r.error}
   else if(op.t==="sale_raw"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
-    const r=await sb.from("sales").upsert({id:x.id,ts:new Date(x.ts).toISOString(),total:x.total,items:x.items});if(r.error)throw r.error}}
+    const r=await sb.from("sales").upsert({id:x.id,ts:new Date(x.ts).toISOString(),total:x.total,items:x.items,seller_name:x.sellerName||null});if(r.error)throw r.error}}
 async function adopt(){S.queue=[];cart={};if(CLOUD.role!=="admin"){S.products=[];S.sales=[];save();return}const r=await CLOUD.sb.from("products").select("id",{count:"exact",head:true});if(r.error)throw r.error;S.queue=[];
   if(!r.count){S.products=S.products.filter(p=>!p.demo);S.sales=S.sales.filter(x=>!x.demo);
     S.products.forEach(p=>S.queue.push({t:"product",id:p.id}));S.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}))}
   save()}
 async function pull(){if(S.queue.length)return;const sb=CLOUD.sb;
   const A=CLOUD.role==="admin";const pr=await (A?sb.from("products").select("*").eq("deleted",false):sb.from("catalogo").select("*")).order("name");if(pr.error)throw pr.error;
-  let rows=[];for(let from=0;;from+=1000){const r=await sb.from(A?"sales":"ventas_hoy").select("id,ts,total,items").order("ts").range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break}
+  let rows=[];for(let from=0;;from+=1000){const r=await sb.from(A?"sales":"ventas_hoy").select("id,ts,total,items,seller,seller_name").order("ts").range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break}
   if(S.queue.length)return;
   S.products=pr.data.map(r=>({id:r.id,name:r.name,unit:r.unit,stock:+r.stock,price:+r.price,cost:r.cost==null?null:+r.cost,min:r.min_stock==null?null:+r.min_stock,img:r.img_url||null}));
-  S.sales=rows.map(r=>({id:r.id,ts:Date.parse(r.ts),total:+r.total,items:r.items}));
+  S.sales=rows.map(r=>({id:r.id,ts:Date.parse(r.ts),total:+r.total,items:r.items,seller:r.seller||null,sellerName:r.seller_name||null}));
   for(const id in cart)if(!S.products.some(p=>p.id===id))delete cart[id];save()}
 function cloudSync(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(syncP)return syncP;
   syncP=(async()=>{await null;setSync("sync");try{try{const pr=await CLOUD.sb.from("profiles").select("role").eq("user_id",CLOUD.user.id);if(pr.error)throw pr.error;CLOUD.role=(pr.data&&pr.data[0]&&pr.data[0].role)||"pendiente"}
@@ -456,6 +463,11 @@ async function doReset(kind){
   S.sales=[];if(kind==="todo"){S.products=[];cart={}}
   S.queue=kind==="todo"?[]:(S.queue||[]).filter(op=>op.t==="product");save();render()}
 
+function sellerLabel(x){if(x.sellerName){const n=x.sellerName.split("@")[0];return n.charAt(0).toUpperCase()+n.slice(1)}return cfg()?"Sin vendedor":"Este teléfono"}
+function aggProducts(sales){const agg={};sales.forEach(s=>s.items.forEach(i=>{const a=agg[i.pid+i.name]||(agg[i.pid+i.name]={name:i.name,unit:i.unit,pid:i.pid,lines:{},total:0,qty:0});
+  i.lines.forEach(l=>{const key=l.price+"|"+!!l.special;const e=a.lines[key]||(a.lines[key]={price:l.price,special:!!l.special,qty:0});e.qty+=l.qty;a.qty+=l.qty;a.total+=l.qty*l.price})}));
+  return Object.values(agg).sort((a,b)=>b.total-a.total)}
+
 function stats(sales){const r={sold:0,cost:0,profit:0,soldC:0,missing:0,by:{}};
   sales.forEach(s=>s.items.forEach(i=>{const b=r.by[i.pid]||(r.by[i.pid]={pid:i.pid,name:i.name,unit:i.unit,qty:0,sold:0,soldC:0,cost:0,profit:0,hasCost:false});
     i.lines.forEach(l=>{const v=l.qty*l.price;r.sold+=v;b.qty+=l.qty;b.sold+=v;
@@ -501,7 +513,7 @@ function cartSheet(){const ids=Object.keys(cart);const {t}=cartTotals();
   sh.querySelectorAll(".row").forEach(b=>b.onclick=()=>sellSheet(b.dataset.id));
   sh.querySelector("#clr").onclick=()=>{cart={};closeSheet();render()};
   sh.querySelector("#pay").onclick=()=>{const wasLow=new Set(lowList().map(p=>p.id));const items=ids.map(pid=>{const p=S.products.find(x=>x.id===pid);p.stock=+(p.stock-cart[pid].qty).toFixed(3);return{pid,name:p.name,unit:p.unit,lines:splitLines(p,cart[pid]).map(l=>({...l,cost:p.cost??null}))}});
-    const sale={id:uid(),ts:Date.now(),items,total:t};S.sales.push(sale);enqueue({t:"sale",id:sale.id});cart={};save();closeSheet();render();toast("Venta guardada: "+money(t));const nw=ids.map(id=>S.products.find(p=>p.id===id)).filter(p=>p&&isLow(p)&&!wasLow.has(p.id));if(nw.length)stockAlert(nw)}}
+    const sale={id:uid(),ts:Date.now(),items,total:t,seller:CLOUD.user?CLOUD.user.id:null,sellerName:CLOUD.user?(CLOUD.user.email||null):null};S.sales.push(sale);enqueue({t:"sale",id:sale.id});cart={};save();closeSheet();render();toast("Venta guardada: "+money(t));const nw=ids.map(id=>S.products.find(p=>p.id===id)).filter(p=>p&&isLow(p)&&!wasLow.has(p.id));if(nw.length)stockAlert(nw)}}
 
 function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;const p=ex?{...ex}:{id:uid(),name:"",unit:"lb",stock:0,price:0,img:null};
   const sh=openSheet(`<h2>${ex?"Editar producto":"Nuevo producto"}</h2>
