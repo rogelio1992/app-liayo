@@ -156,8 +156,8 @@ const ICONS={
  back:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>'
 };
 const TABS=[["resumen","Resumen"],["vender","Ventas"],["inventario","Inventario"],["historial","Historial"],["respaldo","Respaldo"]];
-const KEY="liayo-proto-v1";
-const clp=new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0});
+const KEY="liayo-v2-cup";
+const nf0=new Intl.NumberFormat("es-CL",{maximumFractionDigits:0});const clp={format:v=>(v<0?"-$":"$")+nf0.format(Math.abs(v))};
 const nf=new Intl.NumberFormat("es-CL",{maximumFractionDigits:2});
 const money=v=>clp.format(Math.round(v));
 const UNITS={lb:{s:"lb",one:"libra",many:"libras",dec:true,lbl:"Por libra"},kg:{s:"kg",one:"kilo",many:"kilos",dec:true,lbl:"Por kilo"},u:{s:"u",one:"unidad",many:"unidades",dec:false,lbl:"Por unidad"},L:{s:"L",one:"litro",many:"litros",dec:true,lbl:"Por litro"},paq:{s:"paq",one:"paquete",many:"paquetes",dec:false,lbl:"Por paquete"}};
@@ -182,20 +182,20 @@ function placeholder(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%
 const img=p=>p.img||placeholder(p.name);
 
 function seed(){
-  const P=[["Arroz grado 1","lb",42.5,1100],["Azúcar","lb",30,950],["Porotos negros","lb",18.75,1800],["Queso mantecoso","lb",6.4,6900],
-   ["Pollo trutro","lb",12.3,2600],["Aceite 1 L","u",14,2490],["Huevos (bandeja 30)","u",6,6500],["Harina","lb",25,800],["Café molido 250 g","paq",3,3990],["Leche entera","L",20,1150]]
-   .map(([name,unit,stock,price])=>({id:uid(),name,unit,stock,price,cost:Math.round(price*(0.62+((name.length%5)*0.04))/10)*10,img:null,demo:true}));
+  const P=[["Arroz","lb",42.5,250],["Azúcar","lb",30,300],["Frijoles negros","lb",18.75,450],["Queso blanco","lb",6.4,1200],
+   ["Pollo (muslo)","lb",12.3,700],["Aceite 1 L","u",14,1000],["Huevos (cartón 30)","u",6,3000],["Harina","lb",25,280],["Café molido 250 g","paq",3,900],["Leche en polvo","kg",8,2400]]
+   .map(([name,unit,stock,price])=>({id:uid(),name,unit,stock,price,cost:Math.round(price*(0.62+((name.length%5)*0.04))/5)*5,img:null,demo:true}));
   const by=n=>P.find(p=>p.name.startsWith(n));const sales=[];const now=new Date();
   const mk=(daysAgo,h,m,items)=>{const d=new Date(now);d.setDate(d.getDate()-daysAgo);d.setHours(h,m,0,0);if(d>now)d.setTime(now.getTime()-60000*(5+sales.length));
     const its=items.map(([n,lines])=>{const p=by(n);return{pid:p.id,name:p.name,unit:p.unit,lines:lines.map(([q,pr])=>({qty:q,price:pr??p.price,cost:p.cost,special:pr!=null&&pr!==p.price}))}});
     sales.push({id:uid(),ts:d.getTime(),items:its,total:its.reduce((a,i)=>a+i.lines.reduce((b,l)=>b+l.qty*l.price,0),0),demo:true})};
   mk(2,9,40,[["Arroz",[[5]]],["Aceite",[[2]]]]);
   mk(2,17,5,[["Queso",[[1.5]]],["Huevos",[[1]]]]);
-  mk(1,10,15,[["Porotos",[[3,null],[1,1600]]],["Azúcar",[[2.5]]]]);
+  mk(1,10,15,[["Frijoles",[[3,null],[1,400]]],["Azúcar",[[2.5]]]]);
   mk(1,12,30,[["Pollo",[[4.25]]],["Harina",[[3]]],["Café",[[1]]]]);
   mk(1,19,10,[["Arroz",[[10]]]]);
-  mk(0,9,5,[["Huevos",[[2,null],[1,6000]]],["Queso",[[0.75]]]]);
-  mk(0,11,45,[["Arroz",[[4,null],[1,1000]]],["Aceite",[[1]]],["Leche",[[2.5]]]]);
+  mk(0,9,5,[["Huevos",[[2,null],[1,2800]]],["Queso",[[0.75]]]]);
+  mk(0,11,45,[["Arroz",[[4,null],[1,230]]],["Aceite",[[1]]],["Leche",[[1.5]]]]);
   return{products:P,sales,v:1}}
 
 let S;try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
@@ -254,7 +254,7 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     const rows=Object.values(st.by).sort((a,b)=>b.profit-a.profit);const mx=Math.max(1,...rows.map(r=>Math.abs(r.profit)));
     h.innerHTML=`<div style="flex:1"><div class="sub">Tu tienda</div><h1>Resumen</h1></div>${demo}`;
     m.innerHTML=`<div class="seg four" role="group" aria-label="Periodo">${P.map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${view.period===k}">${l}</button>`).join("")}</div>
-      <div class="hero"><div class="k">Ganancia</div><div class="big" style="color:${st.profit<0?"var(--danger)":"var(--accent)"}">${money(st.profit)}</div>
+      <div class="hero"><div class="k">Ganancia · pesos cubanos (CUP)</div><div class="big" style="color:${st.profit<0?"var(--danger)":"var(--accent)"}">${money(st.profit)}</div>
         <div class="m">de ${money(st.sold)} vendidos · margen ${pct(st.soldC?st.profit/st.soldC:NaN)}</div></div>
       <div class="summary"><div class="stat"><div class="k">Ventas</div><div class="v">${money(st.sold)}</div><div class="m">${sales.length} ${sales.length===1?"venta":"ventas"}</div></div>
         <div class="stat"><div class="k">Costo de lo vendido</div><div class="v">${money(st.cost)}</div><div class="m">lo que te costó</div></div>
@@ -312,14 +312,19 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
       <textarea class="inp" id="paste" placeholder="Pega aquí el texto de una copia para restaurarla"></textarea>
       <div class="btns"><button class="btn ghost" id="rp">Restaurar lo pegado</button></div>
       <p class="note" style="margin-top:14px">En la app real la copia irá a Google Drive o se compartirá por WhatsApp o correo. Sin la nube, los datos quedan solo en este navegador.</p>
-      <div class="btns" style="margin-top:14px"><button class="btn danger" id="rs">Volver a los datos de ejemplo</button></div>`);
+      <div class="section-h">Reiniciar</div>
+      <p class="note">Descarga una copia antes de borrar. Borrar las ventas deja los productos y su stock como están.${CLOUD.user?" También se borra en la nube, para todos los teléfonos.":""}</p>
+      <div class="btns"><button class="btn danger" data-reset="ventas">Borrar todas las ventas</button><button class="btn danger" data-reset="todo">Borrar todos los datos</button></div>
+      <div id="rzone"></div>
+      ${CLOUD.user?"":'<div class="btns" style="margin-top:14px"><button class="btn ghost" id="rs">Volver a los datos de ejemplo</button></div>'}`);
     if(isAdmin()){const json=()=>JSON.stringify({app:"LIAYO",exportado:new Date().toISOString(),...S},null,1);
     $("#dl").onclick=()=>{try{const b=new Blob([json()],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="liayo-respaldo-"+dayKey(Date.now())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia descargada (si tu navegador lo permite)")}catch(e){toast("No se pudo descargar. Usa Copiar.")}};
     $("#cp").onclick=()=>{const t=json();navigator.clipboard?.writeText(t).then(()=>toast("Copia copiada"),()=>{$("#paste").value=t;$("#paste").select();toast("Selecciona y copia el texto")})??($("#paste").value=t)};
     const restore=txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw 0;S={products:d.products,sales:d.sales,v:1,queue:S.queue||[],cloudUser:S.cloudUser||null};if(CLOUD.user){d.products.forEach(p=>S.queue.push({t:"product",id:p.id}));d.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}));setTimeout(kick,0)}cart={};save();render();toast("Copia restaurada: "+S.sales.length+" ventas")}catch(e){toast("Ese texto no es una copia válida de LIAYO")}};
     $("#rf").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(f)};
     $("#rp").onclick=()=>restore($("#paste").value);
-    let armed=false;$("#rs").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para borrar todo y cargar ejemplos";return}if(CLOUD.user){toast("Cierra la sesión de la nube para cargar ejemplos");return}S=seed();cart={};save();render();toast("Datos de ejemplo cargados")};}bindCloud();
+    document.querySelectorAll("[data-reset]").forEach(b=>b.onclick=()=>resetAsk(b.dataset.reset));
+    let armed=false;if($("#rs"))$("#rs").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para borrar todo y cargar ejemplos";return}if(CLOUD.user){toast("Cierra la sesión de la nube para cargar ejemplos");return}S=seed();cart={};save();render();toast("Datos de ejemplo cargados")};}bindCloud();
   }
   if(!h.querySelector('.back')){h.insertAdjacentHTML('afterbegin',`<img class="logo" src="${LOGO}" alt="LIAYO" width="42" height="42">`);const n=lowList().length;if(isAdmin())
     h.insertAdjacentHTML('beforeend',`<button class="bell" id="bell" aria-label="Productos por reponer: ${n}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>${n?`<span class="badge">${n}</span>`:""}</button>`);if($("#bell"))$("#bell").onclick=lowSheet}
@@ -436,6 +441,21 @@ function teamHTML(){if(!CLOUD.user||!isAdmin())return "";const T=CLOUD.team;cons
   return '<div class="section-h">Equipo</div>'+(!T?'<p class="note">Cargando…</p>':`<div class="list">${T.map(u=>`<div class="row" style="cursor:default"><div class="mid"><span class="n">${esc(u.email||"(sin correo)")}</span><span class="m"><span class="chip ${u.role==="pendiente"?"sp":"ok"}">${lbl[u.role]||u.role}</span></span></div>${u.role==="pendiente"?`<button class="btn mini" data-role="vendedor" data-u="${esc(u.user_id)}">Aprobar</button>`:u.role==="vendedor"?`<button class="btn danger mini" data-role="pendiente" data-u="${esc(u.user_id)}">Quitar acceso</button>`:""}</div>`).join("")}</div>
     <p class="note" style="margin-top:8px">Para sumar un vendedor: que abra la app en su teléfono y toque Crear cuenta. Aparecerá aquí como pendiente.</p>`)}
 
+function resetAsk(kind){const z=$("#rzone");const what=kind==="todo"?"todos los productos, ventas y fotos":"todas las ventas";
+  z.innerHTML=`<div class="sprow" style="grid-template-columns:1fr;background:var(--danger-soft);margin-top:10px"><p style="margin:0;color:var(--danger);font-weight:600">Vas a borrar ${what}. No se puede deshacer.</p>
+    <div class="field" style="margin:0"><label for="rconf">Escribe BORRAR para confirmar</label><input class="inp" id="rconf" autocomplete="off"></div>
+    <div class="two"><button class="btn ghost" id="rno">Cancelar</button><button class="btn danger" id="rgo">Borrar</button></div><div class="err" id="rerr"></div></div>`;
+  $("#rno").onclick=()=>{z.innerHTML=""};
+  $("#rgo").onclick=async()=>{if($("#rconf").value.trim().toUpperCase()!=="BORRAR"){$("#rerr").textContent="Escribe BORRAR para confirmar.";return}
+    $("#rgo").disabled=true;$("#rerr").textContent="Borrando…";
+    try{await doReset(kind);toast(kind==="todo"?"Se borraron todos los datos":"Se borraron todas las ventas")}catch(e){if($("#rerr")){$("#rerr").textContent=errMsg(e);$("#rgo").disabled=false}}}}
+async function doReset(kind){
+  if(CLOUD.user){if(!navigator.onLine)throw new Error("Necesitas internet para borrar los datos de la nube.");
+    await flush();const r=await CLOUD.sb.rpc(kind==="todo"?"reset_all":"reset_sales");if(r.error)throw r.error;
+    if(kind==="todo"){try{const L=await CLOUD.sb.storage.from("fotos").list("productos",{limit:1000});if(L.data&&L.data.length)await CLOUD.sb.storage.from("fotos").remove(L.data.map(o=>"productos/"+o.name))}catch(e){}}}
+  S.sales=[];if(kind==="todo"){S.products=[];cart={}}
+  S.queue=kind==="todo"?[]:(S.queue||[]).filter(op=>op.t==="product");save();render()}
+
 function stats(sales){const r={sold:0,cost:0,profit:0,soldC:0,missing:0,by:{}};
   sales.forEach(s=>s.items.forEach(i=>{const b=r.by[i.pid]||(r.by[i.pid]={pid:i.pid,name:i.name,unit:i.unit,qty:0,sold:0,soldC:0,cost:0,profit:0,hasCost:false});
     i.lines.forEach(l=>{const v=l.qty*l.price;r.sold+=v;b.qty+=l.qty;b.sold+=v;
@@ -497,7 +517,7 @@ function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;cons
    <div class="btns"><button class="btn" id="sv">${ex?"Guardar cambios":"Agregar al inventario"}</button>${ex?'<button class="btn danger" id="del">Eliminar producto</button>':""}</div>`);
   const mg=()=>{const c=parseNum(sh.querySelector("#pc").value),v=parseNum(sh.querySelector("#pp").value);const e=sh.querySelector("#mg");
     if(c>0&&v>0){const g=v-c;e.innerHTML=`Ganancia por ${UN(p.unit).one}: <b style="color:${g<0?"var(--danger)":"var(--accent)"}">${money(g)}</b> (${pct(g/v)} del precio de venta)`}else e.textContent="Con el precio de compra la app calcula tu ganancia e inversión."};
-  const lbls=()=>{const U=UN(p.unit);sh.querySelector("#pcl").textContent="Compra por "+U.one;sh.querySelector("#ppl").textContent="Venta por "+U.one;sh.querySelector("#psl").textContent="Cantidad ("+U.s+")";sh.querySelector("#pml").textContent="Avisar si quedan ("+U.s+")";mg()};lbls();
+  const lbls=()=>{const U=UN(p.unit);sh.querySelector("#pcl").textContent="Compra por "+U.one+" (CUP)";sh.querySelector("#ppl").textContent="Venta por "+U.one+" (CUP)";sh.querySelector("#psl").textContent="Cantidad ("+U.s+")";sh.querySelector("#pml").textContent="Avisar si quedan ("+U.s+")";mg()};lbls();
   sh.querySelector("#pu").onchange=e=>{p.unit=e.target.value;lbls()};sh.querySelector("#pc").oninput=mg;sh.querySelector("#pp").oninput=mg;
   sh.querySelector("#pn").oninput=e=>{if(!p.img)sh.querySelector("#pv").src=placeholder(e.target.value||"?")};
   const onPick=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=320,cv=document.createElement("canvas");const k=Math.min(1,s/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);p.img=cv.toDataURL("image/jpeg",.78);sh.querySelector("#pv").src=p.img};im.src=r.result};r.readAsDataURL(f)};sh.querySelector("#ph").onchange=onPick;sh.querySelector("#pg").onchange=onPick;

@@ -129,11 +129,11 @@ returns jsonb language sql immutable as $$
     from jsonb_array_elements(j) it
 $$;
 
--- Ventas de hoy (hora de Chile), sin precio de compra.
+-- Ventas de hoy (hora de Cuba), sin precio de compra.
 create or replace view public.ventas_hoy as
   select id, ts, total, public.strip_cost(items) as items, seller
     from public.sales
-   where ts >= (date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago')
+   where ts >= (date_trunc('day', now() at time zone 'America/Havana') at time zone 'America/Havana')
      and public.my_role() in ('admin','vendedor');
 
 grant select on public.catalogo, public.ventas_hoy to authenticated;
@@ -191,6 +191,35 @@ revoke execute on function public.set_role(uuid, text) from public, anon;
 grant execute on function public.register_sale(text, timestamptz, numeric, jsonb) to authenticated;
 grant execute on function public.set_role(uuid, text) to authenticated;
 grant execute on function public.my_role() to authenticated;
+
+-- Reiniciar (solo admin) -------------------------------------------------------------
+-- reset_sales: borra todas las ventas; los productos y su stock quedan como están.
+-- reset_all: borra ventas y productos. Las fotos las borra la app desde Storage.
+create or replace function public.reset_sales()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'admin' then
+    raise exception 'Solo el administrador puede borrar las ventas';
+  end if;
+  delete from public.sales where true;
+end;
+$$;
+
+create or replace function public.reset_all()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'admin' then
+    raise exception 'Solo el administrador puede borrar todos los datos';
+  end if;
+  delete from public.sales where true;
+  delete from public.products where true;
+end;
+$$;
+
+revoke execute on function public.reset_sales() from public, anon;
+revoke execute on function public.reset_all() from public, anon;
+grant execute on function public.reset_sales() to authenticated;
+grant execute on function public.reset_all() to authenticated;
 
 -- Fotos de productos -------------------------------------------------------------
 -- Bucket público de lectura; solo el admin sube o cambia fotos.
