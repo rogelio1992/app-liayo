@@ -143,6 +143,32 @@ create policy "admin: productos" on public.products for all to authenticated
 create policy "admin: ventas" on public.sales for all to authenticated
   using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
 
+-- Cuentas: reinversiones, retiros y ajustes (solo admin) ----------------------------
+create table if not exists public.movements (
+  id         text primary key,
+  ts         timestamptz not null,
+  type       text not null check (type in ('reinversion','retiro')),
+  amount     numeric not null check (amount > 0),
+  note       text,
+  created_by uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.settings (
+  key        text primary key,
+  value      jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.movements enable row level security;
+alter table public.settings  enable row level security;
+grant select, insert, update, delete on public.movements, public.settings to authenticated;
+revoke all on public.movements, public.settings from anon;
+drop policy if exists "admin: movimientos" on public.movements;
+drop policy if exists "admin: ajustes"     on public.settings;
+create policy "admin: movimientos" on public.movements for all to authenticated
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+create policy "admin: ajustes" on public.settings for all to authenticated
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
 -- Lo que ve el vendedor ------------------------------------------------------------
 -- Catálogo sin precio de compra.
 create or replace view public.catalogo as
@@ -307,7 +333,7 @@ grant execute on function public.update_sale(text, jsonb) to authenticated;
 grant execute on function public.delete_sale(text) to authenticated;
 
 -- Reiniciar (solo admin) -------------------------------------------------------------
--- reset_sales: borra todas las ventas; los productos y su stock quedan como están.
+-- reset_sales: borra todas las ventas y los movimientos de Cuentas; los productos y su stock quedan como están.
 -- reset_all: borra ventas y productos. Las fotos las borra la app desde Storage.
 create or replace function public.reset_sales()
 returns void language plpgsql security definer set search_path = public as $$
@@ -316,6 +342,7 @@ begin
     raise exception 'Solo el administrador puede borrar las ventas';
   end if;
   delete from public.sales where true;
+  delete from public.movements where true;
 end;
 $$;
 
@@ -326,6 +353,7 @@ begin
     raise exception 'Solo el administrador puede borrar todos los datos';
   end if;
   delete from public.sales where true;
+  delete from public.movements where true;
   delete from public.products where true;
 end;
 $$;

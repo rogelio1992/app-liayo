@@ -106,6 +106,8 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 #eaddbtn{margin-bottom:4px}
 .eitem{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}.eitem .en{font-weight:600}
 .sprow.plain{background:var(--surface2)}.sprow.plain .x{color:var(--muted)}
+.pctrow{display:flex;gap:8px;align-items:center}.pctrow .inp{width:90px;flex:none}.pctrow .btn{width:auto;padding:11px 16px}
+.mv-reinversion{background:var(--accent-soft);color:var(--accent)}.mv-retiro{background:var(--special-soft);color:var(--special)}
 .empty{text-align:center;color:var(--muted);padding:40px 12px;line-height:1.5}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,16,12,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -164,9 +166,10 @@ const ICONS={
  historial:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h4M7 17h7"/></svg>',
  respaldo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>',
  resumen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>',
+ cuentas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h11v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13.5h2"/></svg>',
  back:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>'
 };
-const TABS=[["resumen","Resumen"],["vender","Ventas"],["inventario","Inventario"],["historial","Historial"],["respaldo","Respaldo"]];
+const TABS=[["resumen","Resumen"],["vender","Ventas"],["inventario","Inventario"],["historial","Historial"],["cuentas","Cuentas"],["respaldo","Respaldo"]];
 const KEY="liayo-v3";
 const nf0=new Intl.NumberFormat("es-CL",{maximumFractionDigits:0});const clp={format:v=>(v<0?"-$":"$")+nf0.format(Math.abs(v))};
 const nf=new Intl.NumberFormat("es-CL",{maximumFractionDigits:2});
@@ -192,6 +195,7 @@ function placeholder(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%
   return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)}
 const img=p=>p.img||placeholder(p.name);
 
+function demoMoves(){return[{id:uid(),ts:Date.now()-2*864e5,type:"reinversion",amount:8000,note:"Compra de arroz y aceite",demo:true},{id:uid(),ts:Date.now()-864e5,type:"retiro",amount:1500,note:"Gasto personal",demo:true}]}
 function seed(){
   const P=[["Arroz","lb",42.5,250],["Azúcar","lb",30,300],["Frijoles negros","lb",18.75,450],["Queso blanco","lb",6.4,1200],
    ["Pollo (muslo)","lb",12.3,700],["Aceite 1 L","u",14,1000],["Huevos (cartón 30)","u",6,3000],["Harina","lb",25,280],["Café molido 250 g","paq",3,900],["Leche en polvo","kg",8,2400]]
@@ -207,11 +211,12 @@ function seed(){
   mk(1,19,10,[["Arroz",[[10]]]]);
   mk(0,9,5,[["Huevos",[[2,null],[1,2800]]],["Queso",[[0.75]]]]);
   mk(0,11,45,[["Arroz",[[4,null],[1,230]]],["Aceite",[[1]]],["Leche",[[1.5]]]]);
-  return{products:P,sales,v:1}}
+  return{products:P,sales,v:1,moves:demoMoves(),settings:{reinvestPct:33}}}
 
 let S;try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 if(!S||!Array.isArray(S.products))S=seed();
 S.queue=S.queue||[];
+S.moves=S.moves||(S.products.some(p=>p.demo)?demoMoves():[]);S.settings=S.settings||{reinvestPct:33};
 S.products.forEach(p=>{if(p.cost===undefined)p.cost=p.demo?Math.round(p.price*0.7/10)*10:null});
 S.sales.forEach(s=>s.items.forEach(i=>{const p=S.products.find(x=>x.id===i.pid);i.lines.forEach(l=>{if(l.cost===undefined)l.cost=p&&p.cost!=null?p.cost:null})}));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -282,6 +287,28 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
       ${noCost?`<p class="note" style="margin-top:12px">${noCost} ${noCost===1?"producto no tiene":"productos no tienen"} precio de compra. Agrégalo en Inventario para ver su ganancia.</p>`:""}`;
     m.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{view.period=b.dataset.p;render()});
   }
+  else if(view.tab==="cuentas"){const A=accounts();const pctN=Math.round(A.pct*1000)/10;const mv=[...(S.moves||[])].sort((a,b)=>b.ts-a.ts);
+    h.innerHTML=`<div style="flex:1"><div class="sub">Contabilidad</div><h1>Cuentas</h1></div>${S.moves.some(x=>x.demo)||demo?'<span class="demo">Datos de ejemplo</span>':""}`;
+    m.innerHTML=`<div class="hero"><div class="k">Dinero disponible</div><div class="big" style="color:${A.disp<0?"var(--danger)":"var(--ink)"}">${money(A.disp)}</div>
+        <div class="m">Ventas ${money(A.st.sold)} − reinvertido ${money(A.R)} − retiros ${money(A.W)}</div></div>
+      <div class="summary">
+        <div class="stat"><div class="k">Para reinvertir</div><div class="v" style="color:${A.fondo<0?"var(--danger)":"var(--accent)"}">${money(A.fondo)}</div>
+          <div class="m">Costo de lo vendido ${money(A.st.cost)} + ${nf.format(pctN)}% de la ganancia ${money(A.pct*A.st.profit)} − reinvertido ${money(A.R)}</div></div>
+        <div class="stat"><div class="k">Ganancia libre</div><div class="v" style="color:${A.libre<0?"var(--danger)":"var(--ink)"}">${money(A.libre)}</div>
+          <div class="m">${nf.format(Math.round((100-pctN)*10)/10)}% de la ganancia ${money((1-A.pct)*A.st.profit)}${A.st.missing?" + ventas sin costo "+money(A.st.missing):""} − retiros ${money(A.W)}</div></div></div>
+      ${A.fondo<0?'<p class="note" style="margin-bottom:12px">Reinvertiste más de lo que te tocaba según el porcentaje. La diferencia sale de la ganancia libre.</p>':""}
+      <div class="two"><button class="btn" id="mvR">Registrar reinversión</button><button class="btn ghost" id="mvW">Registrar retiro o gasto</button></div>
+      <div class="section-h">Ganancia que va a reinversión</div>
+      <div class="pctrow"><input class="inp" id="pctIn" inputmode="decimal" value="${nf.format(pctN)}" aria-label="Porcentaje de la ganancia para reinvertir"><span>%</span><button class="btn ghost" id="pctSave">Guardar</button></div>
+      <div class="section-h">Movimientos</div>
+      ${mv.length?`<div class="list">${mv.map(x=>`<button class="row" data-mv="${x.id}"><span class="avatar mv-${x.type}" aria-hidden="true">${x.type==="reinversion"?"R":"G"}</span><div class="mid"><span class="n">${x.type==="reinversion"?"Reinversión":"Retiro o gasto"}</span><span class="m">${esc(dayName(dayKey(x.ts)))}${x.note?" · "+esc(x.note):""}</span></div><div class="r" style="color:var(--danger)">−${money(x.amount)}</div></button>`).join("")}</div>`
+        :'<div class="empty">Aún no registras reinversiones ni retiros.<br>Cuando compres mercancía o saques dinero, regístralo aquí.</div>'}
+      <p class="note" style="margin-top:12px">Los montos se calculan con todas las ventas guardadas. Las ventas de productos sin precio de compra cuentan completas como ganancia libre.</p>`;
+    $("#mvR").onclick=()=>moveSheet("reinversion");$("#mvW").onclick=()=>moveSheet("retiro");
+    m.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>moveSheet(null,b.dataset.mv));
+    $("#pctSave").onclick=()=>{const v=parseNum($("#pctIn").value);if(isNaN(v)||v<0||v>100){toast("Escribe un porcentaje entre 0 y 100");return}
+      S.settings={...(S.settings||{}),reinvestPct:v};save();enqueue({t:"settings"});render();toast("Porcentaje guardado: "+nf.format(v)+"%")};
+  }
   else if(view.tab==="inventario"){
     h.innerHTML=`<div style="flex:1"><div class="sub">${S.products.length} productos</div><h1>Inventario</h1></div>${demo}`;
     const val=S.products.reduce((a,p)=>a+p.stock*(p.cost||0),0);const low=S.products.filter(p=>isLow(p)).length;
@@ -337,7 +364,7 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     if(isAdmin()){const json=()=>JSON.stringify({app:"LIAYO",exportado:new Date().toISOString(),...S},null,1);
     $("#dl").onclick=()=>{try{const b=new Blob([json()],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="liayo-respaldo-"+dayKey(Date.now())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia descargada (si tu navegador lo permite)")}catch(e){toast("No se pudo descargar. Usa Copiar.")}};
     $("#cp").onclick=()=>{const t=json();navigator.clipboard?.writeText(t).then(()=>toast("Copia copiada"),()=>{$("#paste").value=t;$("#paste").select();toast("Selecciona y copia el texto")})??($("#paste").value=t)};
-    const restore=txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw 0;S={products:d.products,sales:d.sales,v:1,queue:S.queue||[],cloudUser:S.cloudUser||null};if(CLOUD.user){d.products.forEach(p=>S.queue.push({t:"product",id:p.id}));d.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}));setTimeout(kick,0)}cart={};save();render();toast("Copia restaurada: "+S.sales.length+" ventas")}catch(e){toast("Ese texto no es una copia válida de LIAYO")}};
+    const restore=txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw 0;S={products:d.products,sales:d.sales,moves:d.moves||[],settings:d.settings||S.settings||{reinvestPct:33},v:1,queue:S.queue||[],cloudUser:S.cloudUser||null,cloudRole:S.cloudRole||null,cloudName:S.cloudName||null};if(CLOUD.user){S.moves.forEach(x=>S.queue.push({t:"move",id:x.id}));S.queue.push({t:"settings"})}if(CLOUD.user){d.products.forEach(p=>S.queue.push({t:"product",id:p.id}));d.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}));setTimeout(kick,0)}cart={};save();render();toast("Copia restaurada: "+S.sales.length+" ventas")}catch(e){toast("Ese texto no es una copia válida de LIAYO")}};
     $("#rf").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(f)};
     $("#rp").onclick=()=>restore($("#paste").value);
     document.querySelectorAll("[data-reset]").forEach(b=>b.onclick=()=>resetAsk(b.dataset.reset));
@@ -386,17 +413,22 @@ async function runOp(op){const sb=CLOUD.sb,now=new Date().toISOString();
   else if(op.t==="sale_edit"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
     const r=await sb.rpc("update_sale",{p_id:x.id,p_items:x.items});if(r.error)throw r.error}
   else if(op.t==="sale_del"){const r=await sb.rpc("delete_sale",{p_id:op.id});if(r.error)throw r.error}
+  else if(op.t==="move"){const x=(S.moves||[]).find(v=>v.id===op.id);
+    const r=x?await sb.from("movements").upsert({id:x.id,ts:new Date(x.ts).toISOString(),type:x.type,amount:x.amount,note:x.note||null}):await sb.from("movements").delete().eq("id",op.id);if(r.error)throw r.error}
+  else if(op.t==="settings"){const r=await sb.from("settings").upsert({key:"reinvest_pct",value:(S.settings||{}).reinvestPct??33});if(r.error)throw r.error}
   else if(op.t==="sale_raw"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
     const r=await sb.from("sales").upsert({id:x.id,ts:new Date(x.ts).toISOString(),total:x.total,items:x.items,seller_name:x.sellerName||null});if(r.error)throw r.error}}
-async function adopt(){S.queue=[];cart={};if(CLOUD.role!=="admin"){S.products=[];S.sales=[];save();return}const r=await CLOUD.sb.from("products").select("id",{count:"exact",head:true});if(r.error)throw r.error;S.queue=[];
+async function adopt(){S.queue=[];cart={};if(CLOUD.role!=="admin"){S.products=[];S.sales=[];S.moves=[];save();return}const r=await CLOUD.sb.from("products").select("id",{count:"exact",head:true});if(r.error)throw r.error;S.queue=[];
   if(!r.count){S.products=S.products.filter(p=>!p.demo);S.sales=S.sales.filter(x=>!x.demo);
-    S.products.forEach(p=>S.queue.push({t:"product",id:p.id}));S.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}))}
+    S.products.forEach(p=>S.queue.push({t:"product",id:p.id}));S.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}));S.moves=(S.moves||[]).filter(x=>!x.demo);S.moves.forEach(x=>S.queue.push({t:"move",id:x.id}));S.queue.push({t:"settings"})}
   save()}
 async function pull(){if(S.queue.length)return;const sb=CLOUD.sb;
   const A=CLOUD.role==="admin";const pr=await (A?sb.from("products").select("*").eq("deleted",false):sb.from("catalogo").select("*")).order("name");if(pr.error)throw pr.error;
   let rows=[];for(let from=0;;from+=1000){const r=await sb.from(A?"sales":"ventas_hoy").select("id,ts,total,items,seller,seller_name").order("ts").range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break}
+  let mv=null,se=null;if(A){mv=await sb.from("movements").select("*").order("ts");if(mv.error)throw mv.error;se=await sb.from("settings").select("*");if(se.error)throw se.error}
   if(S.queue.length)return;
   S.products=pr.data.map(r=>({id:r.id,name:r.name,unit:r.unit,stock:+r.stock,price:+r.price,cost:r.cost==null?null:+r.cost,min:r.min_stock==null?null:+r.min_stock,img:r.img_url||null}));
+  if(A){S.moves=mv.data.map(r=>({id:r.id,ts:Date.parse(r.ts),type:r.type,amount:+r.amount,note:r.note||""}));const pc=se.data.find(r=>r.key==="reinvest_pct");S.settings={...(S.settings||{}),reinvestPct:pc?+pc.value:33}}else S.moves=[];
   S.sales=rows.map(r=>({id:r.id,ts:Date.parse(r.ts),total:+r.total,items:r.items,seller:r.seller||null,sellerName:r.seller_name||null}));
   for(const id in cart)if(!S.products.some(p=>p.id===id))delete cart[id];save()}
 function cloudSync(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(syncP)return syncP;
@@ -455,7 +487,7 @@ function bindCloud(){const g=id=>document.getElementById(id);
   if(CLOUD.user&&isAdmin()&&!CLOUD.team&&!CLOUD.teamLoading){CLOUD.teamLoading=true;loadTeam().finally(()=>{CLOUD.teamLoading=false})}
   if(g("cout")){let armed=false;g("cout").onclick=async e=>{const n=(S.queue||[]).length;
     if(!armed){armed=true;e.target.textContent=n?n+" cambios sin enviar. Toca otra vez para salir":"Toca otra vez para salir";return}
-    try{await CLOUD.sb.auth.signOut()}catch(x){}CLOUD.user=null;CLOUD.role=null;CLOUD.team=null;S.cloudUser=null;S.cloudRole=null;S.queue=[];S.products=[];S.sales=[];cart={};save();setSync("out");render();toast("Sesión cerrada")}}}
+    try{await CLOUD.sb.auth.signOut()}catch(x){}CLOUD.user=null;CLOUD.role=null;CLOUD.team=null;S.cloudUser=null;S.cloudRole=null;S.queue=[];S.products=[];S.sales=[];S.moves=[];cart={};save();setSync("out");render();toast("Sesión cerrada")}}}
 
 function renderGate(){$("#tabs").hidden=true;$("#extra").innerHTML="";$("#hdr").innerHTML="";const m=$("#main");
   const top=`<div class="gate"><img src="${LOGO}" alt="" width="84" height="84"><h1>LIAYO</h1><p class="m">Inventario y ventas</p></div>`;
@@ -487,8 +519,8 @@ async function doReset(kind){
   if(CLOUD.user){if(!navigator.onLine)throw new Error("Necesitas internet para borrar los datos de la nube.");
     await flush();const r=await CLOUD.sb.rpc(kind==="todo"?"reset_all":"reset_sales");if(r.error)throw r.error;
     if(kind==="todo"){try{const L=await CLOUD.sb.storage.from("fotos").list("productos",{limit:1000});if(L.data&&L.data.length)await CLOUD.sb.storage.from("fotos").remove(L.data.map(o=>"productos/"+o.name))}catch(e){}}}
-  S.sales=[];if(kind==="todo"){S.products=[];cart={}}
-  S.queue=kind==="todo"?[]:(S.queue||[]).filter(op=>op.t==="product");save();render()}
+  S.sales=[];S.moves=[];if(kind==="todo"){S.products=[];cart={}}
+  S.queue=kind==="todo"?[]:(S.queue||[]).filter(op=>op.t==="product"||op.t==="settings");save();render()}
 
 function sellerLabel(x){if(x.sellerName){if(!x.sellerName.includes("@"))return x.sellerName;const n=x.sellerName.split("@")[0];return n.charAt(0).toUpperCase()+n.slice(1)}return cfg()?"Sin vendedor":"Este teléfono"}
 function aggProducts(sales){const agg={};sales.forEach(s=>s.items.forEach(i=>{const a=agg[i.pid+i.name]||(agg[i.pid+i.name]={name:i.name,unit:i.unit,pid:i.pid,lines:{},total:0,qty:0});
@@ -524,6 +556,24 @@ function saleSheet(id){const s0=S.sales.find(x=>x.id===id);if(!s0)return;const E
   let armed=false;sh.querySelector("#edel").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para eliminar la venta";return}
     restock(s0.items,[]);S.sales=S.sales.filter(x=>x.id!==id);save();enqueue({t:"sale_del",id});closeSheet();render();toast("Venta eliminada")};
   draw()}
+
+function accounts(){const st=stats(S.sales);const pct=((S.settings&&S.settings.reinvestPct!=null)?S.settings.reinvestPct:33)/100;
+  const R=(S.moves||[]).filter(x=>x.type==="reinversion").reduce((a,x)=>a+x.amount,0),W=(S.moves||[]).filter(x=>x.type==="retiro").reduce((a,x)=>a+x.amount,0);
+  return{st,pct,R,W,fondo:st.cost+pct*st.profit-R,libre:st.sold-st.cost-pct*st.profit-W,disp:st.sold-R-W}}
+function moveSheet(type,id){const ex=id?(S.moves||[]).find(x=>x.id===id):null;if(ex)type=ex.type;const RV=type==="reinversion";
+  const sh=openSheet(`<h2>${ex?"Editar":"Registrar"} ${RV?"reinversión":"retiro o gasto"}</h2>
+    <p class="note" style="margin:0 0 12px">${RV?"Dinero que usaste para comprar mercancía. Se descuenta de Para reinvertir y del dinero disponible.":"Dinero que sacaste para ti o para otros gastos. Se descuenta de la ganancia libre y del dinero disponible."}</p>
+    <div class="field"><label for="mva">Monto (CUP)</label><input class="inp" id="mva" inputmode="numeric" value="${ex?ex.amount:""}" placeholder="0"></div>
+    <div class="field"><label for="mvn">Nota (opcional)</label><input class="inp" id="mvn" maxlength="80" value="${ex?esc(ex.note||""):""}" placeholder="${RV?"Ej: compra de arroz":"Ej: pago de luz"}"></div>
+    <div class="field"><label for="mvd">Fecha</label><input class="inp" id="mvd" type="date" value="${dayKey(ex?ex.ts:Date.now())}"></div>
+    <div class="err" id="mve"></div>
+    <div class="btns"><button class="btn" id="mvs">${ex?"Guardar cambios":"Registrar"}</button>${ex?'<button class="btn danger" id="mvx">Eliminar movimiento</button>':""}</div>`);
+  sh.querySelector("#mvs").onclick=()=>{const a=Math.round(parseNum(sh.querySelector("#mva").value));if(!(a>0)){sh.querySelector("#mve").textContent="Escribe un monto mayor que cero.";return}
+    const dv=sh.querySelector("#mvd").value;let ts=ex?ex.ts:Date.now();if(dv&&dv!==dayKey(ts)){const [y,mo,d]=dv.split("-").map(Number);ts=new Date(y,mo-1,d,12).getTime()}
+    const o={id:ex?ex.id:uid(),ts,type,amount:a,note:sh.querySelector("#mvn").value.trim()};
+    if(ex){Object.assign(ex,o);delete ex.demo}else S.moves.push(o);save();enqueue({t:"move",id:o.id});closeSheet();render();toast(RV?"Reinversión registrada":"Retiro registrado")};
+  const x=sh.querySelector("#mvx");if(x){let armed=false;x.onclick=()=>{if(!armed){armed=true;x.textContent="Toca otra vez para eliminar";return}
+    S.moves=S.moves.filter(v=>v.id!==id);save();enqueue({t:"move",id});closeSheet();render();toast("Movimiento eliminado")}}}
 
 function stats(sales){const r={sold:0,cost:0,profit:0,soldC:0,missing:0,by:{}};
   sales.forEach(s=>s.items.forEach(i=>{const b=r.by[i.pid]||(r.by[i.pid]={pid:i.pid,name:i.name,unit:i.unit,qty:0,sold:0,soldC:0,cost:0,profit:0,hasCost:false});
