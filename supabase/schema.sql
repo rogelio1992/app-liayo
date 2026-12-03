@@ -4,7 +4,8 @@
 --
 -- Roles:
 --   admin     → hace todo: productos, precios de compra, todas las ventas, aprobar vendedores.
---               Solo puede haber uno. La primera cuenta creada queda como admin.
+--               Puede haber varios. La primera cuenta creada queda como admin y
+--               un admin puede hacer admin a otra cuenta desde Equipo.
 --   vendedor  → ve el catálogo (sin precio de compra) y registra ventas; ve solo las ventas de hoy.
 --   pendiente → cuenta nueva sin acceso hasta que el admin la apruebe como vendedor.
 
@@ -16,7 +17,8 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 alter table public.profiles add column if not exists name text;
-create unique index if not exists profiles_un_solo_admin on public.profiles(role) where role = 'admin';
+-- Antes solo se permitía un admin; ahora puede haber varios.
+drop index if exists public.profiles_un_solo_admin;
 
 create or replace function public.my_role()
 returns text language sql stable security definer set search_path = public as $$
@@ -56,7 +58,7 @@ begin
   if public.my_role() is distinct from 'admin' then
     raise exception 'Solo el administrador puede cambiar roles';
   end if;
-  if p_role not in ('vendedor','pendiente') then
+  if p_role not in ('admin','vendedor','pendiente') then
     raise exception 'Rol no válido';
   end if;
   if p_user = auth.uid() then

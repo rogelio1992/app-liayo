@@ -100,6 +100,7 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .seller-h{display:flex;align-items:center;gap:10px;padding:2px 2px 0}.seller-h .mid{flex:1;min-width:0;display:flex;flex-direction:column}.seller-h .n{font-weight:600}.seller-h .m{font-size:13px;color:var(--muted)}.seller-h .r{font-family:var(--f-display);font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
 .avatar{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;flex:none}
 .linkbtn{border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;padding:2px 4px;text-decoration:underline}
+.acts{display:flex;flex-direction:column;gap:6px;flex:none}
 .linkbtn.del{color:var(--danger)}
 .rename{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-top:-2px}
 .addbox{display:flex;flex-direction:column;gap:8px;background:var(--surface2);border-radius:14px;padding:10px;margin-top:8px}.addbox .row img{width:40px;height:40px}
@@ -483,7 +484,7 @@ function bindCloud(){const g=id=>document.getElementById(id);
       if(b.dataset.rename===CLOUD.user.id){CLOUD.name=inp.value.trim()||null;S.cloudName=CLOUD.name;save()}
       toast("Nombre guardado");await loadTeam();cloudSync()}});
   document.querySelectorAll("[data-u]").forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await CLOUD.sb.rpc("set_role",{p_user:b.dataset.u,p_role:b.dataset.role});
-    if(r.error){b.disabled=false;toast(errMsg(r.error))}else{toast(b.dataset.role==="vendedor"?"Vendedor aprobado":"Acceso quitado");loadTeam()}});
+    if(r.error){b.disabled=false;toast(errMsg(r.error))}else{toast(b.dataset.msg||"Rol actualizado");loadTeam()}});
   if(CLOUD.user&&isAdmin()&&!CLOUD.team&&!CLOUD.teamLoading){CLOUD.teamLoading=true;loadTeam().finally(()=>{CLOUD.teamLoading=false})}
   if(g("cout")){let armed=false;g("cout").onclick=async e=>{const n=(S.queue||[]).length;
     if(!armed){armed=true;e.target.textContent=n?n+" cambios sin enviar. Toca otra vez para salir":"Toca otra vez para salir";return}
@@ -497,14 +498,14 @@ function renderGate(){$("#tabs").hidden=true;$("#extra").innerHTML="";$("#hdr").
     <div class="field"><label for="cpw">Contraseña</label><input class="inp" id="cpw" type="password" autocomplete="current-password"></div>
     <div class="err" id="cerr">${esc(CLOUD.state==="err"?CLOUD.msg:"")}</div>
     <div class="btns"><button class="btn" id="cin">Ingresar</button><button class="btn ghost" id="cup">Crear cuenta</button></div>
-    <p class="note" style="margin-top:14px">La primera cuenta que se crea queda como administrador. Las siguientes esperan a que el administrador las apruebe como vendedores.</p>`;
+    <p class="note" style="margin-top:14px">La primera cuenta que se crea queda como administrador. Las siguientes esperan a que un administrador las apruebe.</p>`;
   else if(!CLOUD.role)body=CLOUD.state==="err"||CLOUD.state==="offline"?`<p class="note">No pudimos revisar tu cuenta: ${esc(CLOUD.msg)}</p><div class="btns"><button class="btn" id="crefresh">Reintentar</button><button class="btn ghost" id="cout">Cerrar sesión</button></div>`:'<p class="note">Cargando tu cuenta…</p>';
   else body=`<p class="note"><b>${esc(CLOUD.user.email||"")}</b><br>Tu cuenta está esperando que el administrador la apruebe como vendedor. Cuando lo haga, toca el botón.</p>
     <div class="btns"><button class="btn" id="crefresh">Ya me aprobaron</button><button class="btn ghost" id="cout">Cerrar sesión</button></div>`;
   m.innerHTML=top+body;bindCloud()}
 async function loadTeam(){const r=await CLOUD.sb.from("profiles").select("user_id,email,name,role,created_at").order("created_at");if(r.error){toast(errMsg(r.error));return}CLOUD.team=r.data;if(view.tab==="respaldo"&&!$("#layer").innerHTML)render()}
 function teamHTML(){if(!CLOUD.user||!isAdmin())return "";const T=CLOUD.team;const lbl={admin:"Administrador",vendedor:"Vendedor",pendiente:"Pendiente"};
-  return '<div class="section-h">Equipo</div>'+(!T?'<p class="note">Cargando…</p>':`<div class="list">${T.map(u=>`<div class="row" style="cursor:default"><div class="mid"><span class="n">${esc(u.name||u.email||"(sin correo)")}</span>${u.name?`<span class="m">${esc(u.email||"")}</span>`:""}<span class="m"><span class="chip ${u.role==="pendiente"?"sp":"ok"}">${lbl[u.role]||u.role}</span> <button class="linkbtn" data-rename="${esc(u.user_id)}" data-cur="${esc(u.name||"")}">${u.name?"Cambiar nombre":"Poner nombre"}</button>${u.role!=="admin"?`<button class="linkbtn del" data-del="${esc(u.user_id)}">Eliminar</button>`:""}</span></div>${u.role==="pendiente"?`<button class="btn mini" data-role="vendedor" data-u="${esc(u.user_id)}">Aprobar</button>`:u.role==="vendedor"?`<button class="btn danger mini" data-role="pendiente" data-u="${esc(u.user_id)}">Quitar acceso</button>`:""}</div>`).join("")}</div>
+  return '<div class="section-h">Equipo</div>'+(!T?'<p class="note">Cargando…</p>':`<div class="list">${T.map(u=>`<div class="row" style="cursor:default"><div class="mid"><span class="n">${esc(u.name||u.email||"(sin correo)")}</span>${u.name?`<span class="m">${esc(u.email||"")}</span>`:""}<span class="m"><span class="chip ${u.role==="pendiente"?"sp":"ok"}">${lbl[u.role]||u.role}</span> <button class="linkbtn" data-rename="${esc(u.user_id)}" data-cur="${esc(u.name||"")}">${u.name?"Cambiar nombre":"Poner nombre"}</button>${u.user_id!==CLOUD.user.id?`<button class="linkbtn del" data-del="${esc(u.user_id)}">Eliminar</button>`:""}</span></div>${u.user_id===CLOUD.user.id?"":`<div class="acts">${u.role==="pendiente"?`<button class="btn mini" data-role="vendedor" data-msg="Vendedor aprobado" data-u="${esc(u.user_id)}">Aprobar</button>`:u.role==="vendedor"?`<button class="btn ghost mini" data-role="admin" data-msg="Ahora es administrador" data-u="${esc(u.user_id)}">Hacer admin</button><button class="btn danger mini" data-role="pendiente" data-msg="Acceso quitado" data-u="${esc(u.user_id)}">Quitar acceso</button>`:`<button class="btn ghost mini" data-role="vendedor" data-msg="Ahora es vendedor" data-u="${esc(u.user_id)}">Quitar admin</button>`}</div>`}</div>`).join("")}</div>
     <p class="note" style="margin-top:8px">Para sumar un vendedor: que abra la app en su teléfono y toque Crear cuenta. Aparecerá aquí como pendiente. "Quitar acceso" lo deja pendiente; "Eliminar" borra su cuenta, pero sus ventas quedan en el historial con su nombre.</p>`)}
 
 function resetAsk(kind){const z=$("#rzone");const what=kind==="todo"?"todos los productos, ventas y fotos":"todas las ventas";

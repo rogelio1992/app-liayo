@@ -22,7 +22,7 @@ La conexión con Supabase no funciona en la vista previa de Claude (el navegador
 
 ### Roles
 
-- **Administrador**: hace todo (productos, precios de compra, resumen de ganancias, todas las ventas, respaldo) y aprueba vendedores en **Respaldo → Equipo**. Hay uno solo: la primera cuenta creada.
+- **Administrador**: hace todo (productos, precios de compra, resumen de ganancias, cuentas, todas las ventas, respaldo) y maneja el equipo en **Respaldo → Equipo**. La primera cuenta creada es admin; puede hacer admin a otras cuentas.
 - **Vendedor**: ve el catálogo sin precio de compra, registra ventas y ve solo las ventas de hoy. Menú: Ventas, Historial y Cuenta.
 - **Pendiente**: cuenta nueva sin acceso hasta que el administrador la apruebe.
 
