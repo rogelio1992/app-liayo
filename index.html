@@ -186,6 +186,8 @@ const parseNum=s=>{if(s==null)return NaN;s=String(s).trim().replace(/\s/g,"");if
   if(s.includes(",")){s=s.replace(/\./g,"").replace(",",".")}return Number(s)};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const weekStartKey=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return dayKey(d.getTime())};
+const monthName=k=>{const [y,m]=k.split("-").map(Number);const t=new Date(y,m-1,1).toLocaleDateString("es",{month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
 const dayName=k=>{const [y,m,d]=k.split("-").map(Number);const dt=new Date(y,m-1,d);const t=dayKey(Date.now());const yd=dayKey(Date.now()-864e5);
   const s=dt.toLocaleDateString("es-CL",{weekday:"long",day:"numeric",month:"long"});const c=s.charAt(0).toUpperCase()+s.slice(1);
   return k===t?"Hoy, "+s:k===yd?"Ayer, "+s:c};
@@ -224,11 +226,11 @@ S.sales.forEach(s=>s.items.forEach(i=>{const p=S.products.find(x=>x.id===i.pid);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 save();
 let cart={}; // pid -> {qty, specials:[{qty,price}]}
-let view={tab:"resumen",day:null,q:"",qi:"",period:"mes"};
+let view={tab:"resumen",day:null,month:null,q:"",qi:"",period:"mes"};
 
 function readHash(){const h=(location.hash||"").slice(1);if(TABS.some(t=>t[0]===h)){view.tab=h;view.day=null}}
 readHash();window.addEventListener("hashchange",()=>{readHash();render()});
-function go(tab){view.tab=tab;view.day=null;if(location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);render();$("#main").scrollTop=0}
+function go(tab){view.tab=tab;view.day=null;view.month=null;if(location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);render();$("#main").scrollTop=0}
 const $=s=>document.querySelector(s);
 const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const minOf=p=>p.min!=null?p.min:(UN(p.unit).dec?5:3);
@@ -338,12 +340,31 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     if(isAdmin())m.querySelectorAll("[data-sale]").forEach(b=>b.onclick=()=>saleSheet(b.dataset.sale));
   }
   else if(view.tab==="historial"){
-    h.innerHTML=`<div style="flex:1"><div class="sub">Ventas por día</div><h1>Historial</h1></div>${demo}`;
     const days={};S.sales.forEach(s=>{const k=dayKey(s.ts);const d=days[k]||(days[k]={k,total:0,n:0,sp:0});d.total+=s.total;d.n++;s.items.forEach(i=>i.lines.forEach(l=>{if(l.special)d.sp++}))});
     const arr=Object.values(days).sort((a,b)=>b.k.localeCompare(a.k));
-    m.innerHTML=arr.length?`<div class="list">${arr.map(d=>`<button class="row" data-k="${d.k}"><div class="mid"><span class="n">${esc(dayName(d.k))}</span><span class="m">${d.n} ${d.n===1?"venta":"ventas"}${d.sp?` · <span class="chip sp">${d.sp} a precio especial</span>`:""}</span></div><div class="r">${money(d.total)}</div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex:none"><path d="M9 5l7 7-7 7"/></svg></button>`).join("")}</div><p class="note" style="margin-top:12px">Toca un día para ver todos los productos vendidos y a qué precio.</p>`
-      :`<div class="empty">Aún no hay ventas.<br>Cuando cobres una venta aparecerá aquí, agrupada por día.</div>`;
-    m.querySelectorAll(".row").forEach(b=>b.onclick=()=>{view.day=b.dataset.k;render();m.scrollTop=0});
+    const chev=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex:none"><path d="M9 5l7 7-7 7"/></svg>`;
+    const dayRow=d=>`<button class="row" data-k="${d.k}"><div class="mid"><span class="n">${esc(dayName(d.k))}</span><span class="m">${d.n} ${d.n===1?"venta":"ventas"}${d.sp?` · <span class="chip sp">${d.sp} a precio especial</span>`:""}</span></div><div class="r">${money(d.total)}</div>${chev}</button>`;
+    const bindDays=()=>m.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{view.day=b.dataset.k;render();m.scrollTop=0});
+    if(view.month){
+      const mk=view.month;const ds=arr.filter(d=>d.k.slice(0,7)===mk);const tot=ds.reduce((a,d)=>a+d.total,0),n=ds.reduce((a,d)=>a+d.n,0);
+      const ms=S.sales.filter(x=>dayKey(x.ts).slice(0,7)===mk);
+      h.innerHTML=`<button class="back" id="bk" aria-label="Volver">${ICONS.back}</button><div style="flex:1;min-width:0"><div class="sub">Ventas del mes</div><h1 style="font-size:20px">${esc(monthName(mk))}</h1></div>`;
+      $("#bk").onclick=()=>{view.month=null;render()};
+      m.innerHTML=`<div class="summary ${isAdmin()?"three":""}"><div class="stat"><div class="k">Vendido</div><div class="v">${money(tot)}</div></div>${isAdmin()?`<div class="stat"><div class="k">Ganancia</div><div class="v" style="color:var(--accent)">${money(stats(ms).profit)}</div></div>`:""}<div class="stat"><div class="k">Ventas</div><div class="v">${n}</div></div></div>
+        <div class="section-h">${ds.length} ${ds.length===1?"día con ventas":"días con ventas"}</div>
+        ${ds.length?`<div class="list">${ds.map(dayRow).join("")}</div>`:`<div class="empty">No hay ventas en este mes.</div>`}`;
+      bindDays();
+    } else {
+      h.innerHTML=`<div style="flex:1"><div class="sub">Ventas por día</div><h1>Historial</h1></div>${demo}`;
+      const wk=weekStartKey();const week=arr.filter(d=>d.k>=wk);
+      const old=new Set(arr.filter(d=>d.k<wk).map(d=>d.k.slice(0,7)));const months={};arr.filter(d=>old.has(d.k.slice(0,7))).forEach(d=>{const k=d.k.slice(0,7);const x=months[k]||(months[k]={k,total:0,n:0,days:0});x.total+=d.total;x.n+=d.n;x.days++});
+      const M=Object.values(months).sort((a,b)=>b.k.localeCompare(a.k));
+      m.innerHTML=arr.length?`<div class="section-h" style="margin-top:0">Esta semana</div>${week.length?`<div class="list">${week.map(dayRow).join("")}</div>`:`<p class="note">Aún no hay ventas esta semana.</p>`}
+        ${M.length?`<div class="section-h">Por mes</div><div class="list">${M.map(x=>`<button class="row" data-m="${x.k}"><div class="mid"><span class="n">${esc(monthName(x.k))}</span><span class="m">${x.n} ${x.n===1?"venta":"ventas"} · ${x.days} ${x.days===1?"día":"días"}</span></div><div class="r">${money(x.total)}</div>${chev}</button>`).join("")}</div>`:""}
+        <p class="note" style="margin-top:12px">Toca un día para ver todos los productos vendidos y a qué precio${M.length?", o un mes para ver sus días":""}.</p>`
+        :`<div class="empty">Aún no hay ventas.<br>Cuando cobres una venta aparecerá aquí, agrupada por día.</div>`;
+      bindDays();m.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{view.month=b.dataset.m;render();m.scrollTop=0});
+    }
   }
   else if(view.tab==="respaldo"){
     h.innerHTML=isAdmin()?`<div style="flex:1"><div class="sub">Nube y copia de seguridad</div><h1>Respaldo</h1></div>`:`<div style="flex:1"><div class="sub">Vendedor</div><h1>Cuenta</h1></div>`;
