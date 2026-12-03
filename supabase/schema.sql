@@ -228,6 +228,84 @@ grant execute on function public.register_sale(text, timestamptz, numeric, jsonb
 grant execute on function public.set_role(uuid, text) to authenticated;
 grant execute on function public.my_role() to authenticated;
 
+-- Editar o eliminar una venta (solo admin) -------------------------------------------
+-- update_sale devuelve al stock lo de la venta anterior y descuenta lo nuevo.
+-- Mantiene el precio de compra que trae cada línea (o el actual del producto si no trae).
+create or replace function public.update_sale(p_id text, p_items jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  old_items jsonb;
+  it jsonb;
+  l  jsonb;
+  c  numeric;
+  lines jsonb;
+  v_items jsonb := '[]'::jsonb;
+  tot numeric := 0;
+begin
+  if public.my_role() is distinct from 'admin' then
+    raise exception 'Solo el administrador puede editar ventas';
+  end if;
+  select items into old_items from public.sales where id = p_id for update;
+  if not found then
+    return;
+  end if;
+
+  for it in select * from jsonb_array_elements(old_items) loop
+    update public.products
+       set stock = stock + (select coalesce(sum((x->>'qty')::numeric), 0) from jsonb_array_elements(it->'lines') x),
+           updated_at = now()
+     where id = it->>'pid';
+  end loop;
+
+  for it in select * from jsonb_array_elements(p_items) loop
+    lines := '[]'::jsonb;
+    for l in select * from jsonb_array_elements(it->'lines') loop
+      c := coalesce((l->>'cost')::numeric, (select cost from public.products where id = it->>'pid'));
+      lines := lines || jsonb_build_array(jsonb_set(l, '{cost}', coalesce(to_jsonb(c), 'null'::jsonb)));
+      tot := tot + (l->>'qty')::numeric * (l->>'price')::numeric;
+    end loop;
+    if jsonb_array_length(lines) > 0 then
+      v_items := v_items || jsonb_build_array(jsonb_set(it, '{lines}', lines));
+      update public.products
+         set stock = stock - (select sum((x->>'qty')::numeric) from jsonb_array_elements(lines) x),
+             updated_at = now()
+       where id = it->>'pid';
+    end if;
+  end loop;
+
+  update public.sales set items = v_items, total = round(tot) where id = p_id;
+end;
+$$;
+
+-- delete_sale devuelve al stock lo vendido y borra la venta.
+create or replace function public.delete_sale(p_id text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  old_items jsonb;
+  it jsonb;
+begin
+  if public.my_role() is distinct from 'admin' then
+    raise exception 'Solo el administrador puede eliminar ventas';
+  end if;
+  select items into old_items from public.sales where id = p_id for update;
+  if not found then
+    return;
+  end if;
+  for it in select * from jsonb_array_elements(old_items) loop
+    update public.products
+       set stock = stock + (select coalesce(sum((x->>'qty')::numeric), 0) from jsonb_array_elements(it->'lines') x),
+           updated_at = now()
+     where id = it->>'pid';
+  end loop;
+  delete from public.sales where id = p_id;
+end;
+$$;
+
+revoke execute on function public.update_sale(text, jsonb) from public, anon;
+revoke execute on function public.delete_sale(text) from public, anon;
+grant execute on function public.update_sale(text, jsonb) to authenticated;
+grant execute on function public.delete_sale(text) to authenticated;
+
 -- Reiniciar (solo admin) -------------------------------------------------------------
 -- reset_sales: borra todas las ventas; los productos y su stock quedan como están.
 -- reset_all: borra ventas y productos. Las fotos las borra la app desde Storage.

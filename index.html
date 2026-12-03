@@ -102,6 +102,8 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .linkbtn{border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;padding:2px 4px;text-decoration:underline}
 .linkbtn.del{color:var(--danger)}
 .rename{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-top:-2px}
+.eitem{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}.eitem .en{font-weight:600}
+.sprow.plain{background:var(--surface2)}.sprow.plain .x{color:var(--muted)}
 .empty{text-align:center;color:var(--muted);padding:40px 12px;line-height:1.5}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,16,12,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -213,7 +215,7 @@ S.sales.forEach(s=>s.items.forEach(i=>{const p=S.products.find(x=>x.id===i.pid);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 save();
 let cart={}; // pid -> {qty, specials:[{qty,price}]}
-let view={tab:"resumen",day:null,q:"",period:"mes"};
+let view={tab:"resumen",day:null,q:"",qi:"",period:"mes"};
 
 function readHash(){const h=(location.hash||"").slice(1);if(TABS.some(t=>t[0]===h)){view.tab=h;view.day=null}}
 readHash();window.addEventListener("hashchange",()=>{readHash();render()});
@@ -281,8 +283,9 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     h.innerHTML=`<div style="flex:1"><div class="sub">${S.products.length} productos</div><h1>Inventario</h1></div>${demo}`;
     const val=S.products.reduce((a,p)=>a+p.stock*(p.cost||0),0);const low=S.products.filter(p=>isLow(p)).length;
     m.innerHTML=`<div class="summary"><div class="stat"><div class="k">Invertido en bodega</div><div class="v">${money(val)}</div></div><div class="stat"><div class="k">Stock bajo</div><div class="v">${low}</div></div></div>
-      <div class="list">${S.products.map(p=>`<button class="row" data-id="${p.id}"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(p.name)}</span><span class="m">${p.cost!=null?"Compra "+money(p.cost)+" · ":'<span style="color:var(--special)">Sin precio de compra</span> · '}Venta ${money(p.price)} / ${UN(p.unit).s}</span></div><div class="r">${qty(p.stock,p.unit)}<br>${isLow(p)?'<span class="chip low">Stock bajo</span>':'<span class="chip ok">'+UN(p.unit).lbl+'</span>'}</div></button>`).join("")}</div><div style="height:70px"></div>`;
-    m.querySelectorAll(".row").forEach(b=>b.onclick=()=>productSheet(b.dataset.id));
+      <input class="search" id="qinv" type="search" placeholder="Buscar producto" value="${esc(view.qi)}" aria-label="Buscar producto en inventario"><div class="list">${S.products.filter(p=>p.name.toLowerCase().includes(view.qi.trim().toLowerCase())).map(p=>`<button class="row" data-id="${p.id}"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(p.name)}</span><span class="m">${p.cost!=null?"Compra "+money(p.cost)+" · ":'<span style="color:var(--special)">Sin precio de compra</span> · '}Venta ${money(p.price)} / ${UN(p.unit).s}</span></div><div class="r">${qty(p.stock,p.unit)}<br>${isLow(p)?'<span class="chip low">Stock bajo</span>':'<span class="chip ok">'+UN(p.unit).lbl+'</span>'}</div></button>`).join("")}</div><div style="height:70px"></div>`;
+    m.querySelectorAll(".row").forEach(b=>b.onclick=()=>productSheet(b.dataset.id));const qv=$("#qinv");qv.oninput=()=>{view.qi=qv.value;const pos=qv.selectionStart;render();const n=$("#qinv");n.focus();n.setSelectionRange(pos,pos)};
+    if(view.qi.trim()&&!S.products.some(p=>p.name.toLowerCase().includes(view.qi.trim().toLowerCase())))m.querySelector(".list").outerHTML='<div class="empty">No hay productos con ese nombre.</div>';
     x.innerHTML=`<button class="fab" id="add"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Producto</button>`;$("#add").onclick=()=>productSheet(null);
   }
   else if(view.tab==="historial"&&view.day){
@@ -298,8 +301,9 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
       <div class="list">${G.map(g=>`<section class="seller"><div class="seller-h"><span class="avatar" aria-hidden="true">${esc((g.name[0]||"?").toUpperCase())}</span><div class="mid"><span class="n">${esc(g.name)}</span><span class="m">${g.sales.length} ${g.sales.length===1?"venta":"ventas"}${isAdmin()?" · ganancia "+money(stats(g.sales).profit):""}</span></div><div class="r">${money(g.total)}</div></div>
         <div class="list">${prodRows(g.sales)}</div></section>`).join("")}</div>
       ${G.length>1?`<div class="section-h">Todos los productos del día</div><div class="list">${prodRows(sales)}</div>`:""}
-      <div class="section-h">Ventas una por una</div>
-      <div class="list">${sales.map(s=>`<div class="row" style="align-items:flex-start"><div class="mid"><span class="n">${hour(s.ts)} · ${esc(sellerLabel(s))}</span><div class="lines">${s.items.map(i=>i.lines.map(l=>`<span class="${l.special?"spl":""}">${esc(i.name)}: ${qty(l.qty,i.unit)} × ${money(l.price)}</span>`).join("")).join("")}</div></div><div class="r">${money(s.total)}</div></div>`).join("")}</div>`;
+      <div class="section-h">Ventas una por una${isAdmin()?" · toca una para editarla":""}</div>
+      <div class="list">${sales.map(s=>`<${isAdmin()?"button":"div"} class="row" data-sale="${s.id}" style="align-items:flex-start"><div class="mid"><span class="n">${hour(s.ts)} · ${esc(sellerLabel(s))}</span><div class="lines">${s.items.map(i=>i.lines.map(l=>`<span class="${l.special?"spl":""}">${esc(i.name)}: ${qty(l.qty,i.unit)} × ${money(l.price)}</span>`).join("")).join("")}</div></div><div class="r">${money(s.total)}${isAdmin()?'<br><span class="chip ok">Editar</span>':""}</div></${isAdmin()?"button":"div"}>`).join("")}</div>`;
+    if(isAdmin())m.querySelectorAll("[data-sale]").forEach(b=>b.onclick=()=>saleSheet(b.dataset.sale));
   }
   else if(view.tab==="historial"){
     h.innerHTML=`<div style="flex:1"><div class="sub">Ventas por día</div><h1>Historial</h1></div>${demo}`;
@@ -376,6 +380,9 @@ async function runOp(op){const sb=CLOUD.sb,now=new Date().toISOString();
     if(r.error)throw r.error}
   else if(op.t==="sale"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
     const r=await sb.rpc("register_sale",{p_id:x.id,p_ts:new Date(x.ts).toISOString(),p_total:x.total,p_items:x.items});if(r.error)throw r.error}
+  else if(op.t==="sale_edit"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
+    const r=await sb.rpc("update_sale",{p_id:x.id,p_items:x.items});if(r.error)throw r.error}
+  else if(op.t==="sale_del"){const r=await sb.rpc("delete_sale",{p_id:op.id});if(r.error)throw r.error}
   else if(op.t==="sale_raw"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
     const r=await sb.from("sales").upsert({id:x.id,ts:new Date(x.ts).toISOString(),total:x.total,items:x.items,seller_name:x.sellerName||null});if(r.error)throw r.error}}
 async function adopt(){S.queue=[];cart={};if(CLOUD.role!=="admin"){S.products=[];S.sales=[];save();return}const r=await CLOUD.sb.from("products").select("id",{count:"exact",head:true});if(r.error)throw r.error;S.queue=[];
@@ -484,6 +491,28 @@ function sellerLabel(x){if(x.sellerName){if(!x.sellerName.includes("@"))return x
 function aggProducts(sales){const agg={};sales.forEach(s=>s.items.forEach(i=>{const a=agg[i.pid+i.name]||(agg[i.pid+i.name]={name:i.name,unit:i.unit,pid:i.pid,lines:{},total:0,qty:0});
   i.lines.forEach(l=>{const key=l.price+"|"+!!l.special;const e=a.lines[key]||(a.lines[key]={price:l.price,special:!!l.special,qty:0});e.qty+=l.qty;a.qty+=l.qty;a.total+=l.qty*l.price})}));
   return Object.values(agg).sort((a,b)=>b.total-a.total)}
+
+const qtyBy=items=>{const m={};items.forEach(i=>i.lines.forEach(l=>{m[i.pid]=(m[i.pid]||0)+(+l.qty||0)}));return m};
+function restock(oldItems,newItems){const o=qtyBy(oldItems),n=qtyBy(newItems);new Set([...Object.keys(o),...Object.keys(n)]).forEach(pid=>{const p=S.products.find(x=>x.id===pid);if(p)p.stock=+(p.stock+(o[pid]||0)-(n[pid]||0)).toFixed(3)})}
+function saleSheet(id){const s0=S.sales.find(x=>x.id===id);if(!s0)return;const E=JSON.parse(JSON.stringify(s0.items));
+  const sh=openSheet(`<h2>Editar venta</h2><p style="margin:-6px 0 12px;color:var(--muted);font-size:13px">${esc(dayName(dayKey(s0.ts)))} · ${hour(s0.ts)} · ${esc(sellerLabel(s0))}</p>
+    <div id="eitems"></div><div class="breakdown" id="etot"></div><div class="err" id="eerr"></div>
+    <div class="btns"><button class="btn" id="esave">Guardar cambios</button><button class="btn danger" id="edel">Eliminar venta</button><button class="btn ghost" id="ecancel">Cancelar</button></div>
+    <p class="note" style="margin-top:10px">Al guardar se ajusta el stock: si bajas la cantidad vuelve al inventario, y si la subes se descuenta.</p>`);
+  const calc=()=>{let t=0,err="";E.forEach(it=>it.lines.forEach(l=>{if(!(l.qty>0)||!(l.price>0))err="Cada línea necesita cantidad y precio mayores que cero.";else if(!UN(it.unit).dec&&!Number.isInteger(l.qty))err=it.name+" se vende por "+UN(it.unit).one+": usa números enteros.";t+=(+l.qty||0)*(+l.price||0)}));
+    sh.querySelector("#etot").innerHTML=`<div class="tot"><span>Total</span><span>${money(t)}</span></div><div><span>Antes</span><span>${money(s0.total)}</span></div>`;
+    sh.querySelector("#eerr").textContent=err;const b=sh.querySelector("#esave");b.disabled=!!err||!E.length;b.style.opacity=b.disabled?.5:1;return{ok:!err&&E.length>0,t}};
+  const draw=()=>{sh.querySelector("#eitems").innerHTML=E.length?E.map((it,i)=>`<div class="eitem"><div class="en">${esc(it.name)}</div>${it.lines.map((l,j)=>`<div class="sprow ${l.special?"":"plain"}"><div class="field" style="margin:0"><label for="eq${i}_${j}">Cantidad (${UN(it.unit).s})</label><input class="inp" id="eq${i}_${j}" data-i="${i}" data-j="${j}" data-f="qty" inputmode="decimal" value="${nf.format(l.qty)}"></div><div class="field" style="margin:0"><label for="ep${i}_${j}">Precio por ${UN(it.unit).s}</label><input class="inp" id="ep${i}_${j}" data-i="${i}" data-j="${j}" data-f="price" inputmode="numeric" value="${l.price}"></div><button class="x" data-rm="${i}_${j}" aria-label="Quitar esta línea">×</button></div>`).join("")}</div>`).join("")
+      :'<p class="note">La venta quedó sin productos. Toca Eliminar venta para borrarla.</p>';
+    sh.querySelectorAll("#eitems input").forEach(inp=>inp.oninput=()=>{const v=parseNum(inp.value);E[+inp.dataset.i].lines[+inp.dataset.j][inp.dataset.f]=isNaN(v)?0:v;calc()});
+    sh.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.rm.split("_").map(Number);E[i].lines.splice(j,1);if(!E[i].lines.length)E.splice(i,1);draw()});calc()};
+  sh.querySelector("#ecancel").onclick=closeSheet;
+  sh.querySelector("#esave").onclick=()=>{const c=calc();if(!c.ok)return;
+    E.forEach(it=>{const p=S.products.find(x=>x.id===it.pid);it.lines.forEach(l=>{l.price=Math.round(l.price);if(p)l.special=l.price!==p.price})});
+    restock(s0.items,E);s0.items=E;s0.total=Math.round(c.t);save();enqueue({t:"sale_edit",id});closeSheet();render();toast("Venta actualizada")};
+  let armed=false;sh.querySelector("#edel").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para eliminar la venta";return}
+    restock(s0.items,[]);S.sales=S.sales.filter(x=>x.id!==id);save();enqueue({t:"sale_del",id});closeSheet();render();toast("Venta eliminada")};
+  draw()}
 
 function stats(sales){const r={sold:0,cost:0,profit:0,soldC:0,missing:0,by:{}};
   sales.forEach(s=>s.items.forEach(i=>{const b=r.by[i.pid]||(r.by[i.pid]={pid:i.pid,name:i.name,unit:i.unit,qty:0,sold:0,soldC:0,cost:0,profit:0,hasCost:false});
