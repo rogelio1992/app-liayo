@@ -93,6 +93,8 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .hero .m,.stat .m{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{padding:8px 2px;font-size:13px}
 .bar{height:6px;background:var(--surface2);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
+.gate{display:flex;flex-direction:column;align-items:center;gap:4px;padding:36px 0 22px;text-align:center}.gate img{border-radius:20px;box-shadow:var(--shadow)}.gate h1{font-family:var(--f-display);margin:10px 0 0;font-size:28px}.gate .m{color:var(--muted);margin:0}
+.btn.mini{width:auto;padding:9px 12px;font-size:13px;flex:none}
 .empty{text-align:center;color:var(--muted);padding:40px 12px;line-height:1.5}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,16,12,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -217,7 +219,12 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAA
 
 function toast(msg,ms=2200){const t=document.createElement("div");t.className="toast";t.setAttribute("role","status");t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms)}
 
-function renderTabs(){$("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" ${view.tab===k?'aria-current="page"':""}><span class="pill">${ICONS[k]}</span>${l}</button>`).join("");
+const ROLE_OK=r=>r==="admin"||r==="vendedor";
+const role=()=>cfg()?(CLOUD.user?CLOUD.role:null):"admin";
+const isAdmin=()=>role()==="admin";
+const gated=()=>!!cfg()&&!(CLOUD.user&&ROLE_OK(CLOUD.role));
+const tabsFor=()=>isAdmin()?TABS:TABS.filter(t=>t[0]==="vender"||t[0]==="historial"||t[0]==="respaldo").map(t=>t[0]==="respaldo"?["respaldo","Cuenta"]:t);
+function renderTabs(){$("#tabs").style.gridTemplateColumns="repeat("+tabsFor().length+",1fr)";$("#tabs").innerHTML=tabsFor().map(([k,l])=>`<button data-tab="${k}" ${view.tab===k?'aria-current="page"':""}><span class="pill">${ICONS[k]}</span>${l}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.tab))}
 
 function cartTotals(){let n=0,t=0;for(const pid in cart){const c=cart[pid];const p=S.products.find(x=>x.id===pid);if(!p)continue;n++;t+=lineTotal(p,c)}return{n,t}}
@@ -225,7 +232,7 @@ function splitLines(p,c){const spq=c.specials.reduce((a,s)=>a+s.qty,0);const lin
   if(nq>0)lines.push({qty:nq,price:p.price,special:false});c.specials.forEach(s=>lines.push({qty:s.qty,price:s.price,special:true}));return lines}
 function lineTotal(p,c){return splitLines(p,c).reduce((a,l)=>a+l.qty*l.price,0)}
 
-function render(){renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.innerHTML="";
+function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!tabsFor().some(t=>t[0]===view.tab))view.tab="vender";renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.innerHTML="";
   const demo=S.products.some(p=>p.demo)?'<span class="demo">Datos de ejemplo</span>':"";
   if(view.tab==="vender"){
     h.innerHTML=`<div style="flex:1"><div class="sub">Ventas del día</div><h1>Vender</h1></div>${demo}`;
@@ -278,7 +285,7 @@ function render(){renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.in
     const agg={};sales.forEach(s=>s.items.forEach(i=>{const a=agg[i.pid+i.name]||(agg[i.pid+i.name]={name:i.name,unit:i.unit,pid:i.pid,lines:{},total:0,qty:0});
       i.lines.forEach(l=>{const key=l.price+"|"+l.special;const e=a.lines[key]||(a.lines[key]={price:l.price,special:l.special,qty:0});e.qty+=l.qty;a.qty+=l.qty;a.total+=l.qty*l.price})}));
     const total=sales.reduce((a,s)=>a+s.total,0);const st=stats(sales);const arr=Object.values(agg).sort((a,b)=>b.total-a.total);
-    m.innerHTML=`<div class="summary three"><div class="stat"><div class="k">Vendido</div><div class="v">${money(total)}</div></div><div class="stat"><div class="k">Ganancia</div><div class="v" style="color:var(--accent)">${money(st.profit)}</div></div><div class="stat"><div class="k">Ventas</div><div class="v">${sales.length}</div></div></div>
+    m.innerHTML=`<div class="summary ${isAdmin()?"three":""}"><div class="stat"><div class="k">Vendido</div><div class="v">${money(total)}</div></div>${isAdmin()?`<div class="stat"><div class="k">Ganancia</div><div class="v" style="color:var(--accent)">${money(st.profit)}</div></div>`:""}<div class="stat"><div class="k">Ventas</div><div class="v">${sales.length}</div></div></div>
       <div class="section-h">Productos vendidos</div>
       <div class="list">${arr.map(a=>{const p=S.products.find(x=>x.id===a.pid)||{name:a.name};return `<div class="row"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(a.name)}</span><div class="lines">${Object.values(a.lines).sort((x,y)=>x.special-y.special).map(l=>`<span class="${l.special?"spl":""}">${qty(+l.qty.toFixed(3),a.unit)} × ${money(l.price)}${l.special?" · precio especial":""}</span>`).join("")}</div></div><div class="r">${money(a.total)}</div></div>`}).join("")}</div>
       <div class="section-h">Ventas una por una</div>
@@ -293,9 +300,9 @@ function render(){renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.in
     m.querySelectorAll(".row").forEach(b=>b.onclick=()=>{view.day=b.dataset.k;render();m.scrollTop=0});
   }
   else if(view.tab==="respaldo"){
-    h.innerHTML=`<div style="flex:1"><div class="sub">Copia de seguridad</div><h1>Respaldo</h1></div>`;
+    h.innerHTML=isAdmin()?`<div style="flex:1"><div class="sub">Nube y copia de seguridad</div><h1>Respaldo</h1></div>`:`<div style="flex:1"><div class="sub">Vendedor</div><h1>Cuenta</h1></div>`;
     const first=S.sales.length?Math.min(...S.sales.map(s=>s.ts)):null;
-    m.innerHTML=cloudHTML()+`<div class="section-h">Copia de seguridad</div><div class="summary"><div class="stat"><div class="k">Ventas guardadas</div><div class="v">${S.sales.length}</div></div><div class="stat"><div class="k">Desde</div><div class="v" style="font-size:17px">${first?new Date(first).toLocaleDateString("es-CL",{day:"numeric",month:"short",year:"numeric"}):"—"}</div></div></div>
+    m.innerHTML=cloudHTML()+teamHTML()+(!isAdmin()?"":`<div class="section-h">Copia de seguridad</div><div class="summary"><div class="stat"><div class="k">Ventas guardadas</div><div class="v">${S.sales.length}</div></div><div class="stat"><div class="k">Desde</div><div class="v" style="font-size:17px">${first?new Date(first).toLocaleDateString("es-CL",{day:"numeric",month:"short",year:"numeric"}):"—"}</div></div></div>
       <div class="btns">
         <button class="btn" id="dl">Descargar copia (.json)</button>
         <button class="btn ghost" id="cp">Copiar copia al portapapeles</button>
@@ -305,17 +312,17 @@ function render(){renderTabs();const m=$("#main"),h=$("#hdr"),x=$("#extra");x.in
       <textarea class="inp" id="paste" placeholder="Pega aquí el texto de una copia para restaurarla"></textarea>
       <div class="btns"><button class="btn ghost" id="rp">Restaurar lo pegado</button></div>
       <p class="note" style="margin-top:14px">En la app real la copia irá a Google Drive o se compartirá por WhatsApp o correo. Sin la nube, los datos quedan solo en este navegador.</p>
-      <div class="btns" style="margin-top:14px"><button class="btn danger" id="rs">Volver a los datos de ejemplo</button></div>`;
-    const json=()=>JSON.stringify({app:"LIAYO",exportado:new Date().toISOString(),...S},null,1);
+      <div class="btns" style="margin-top:14px"><button class="btn danger" id="rs">Volver a los datos de ejemplo</button></div>`);
+    if(isAdmin()){const json=()=>JSON.stringify({app:"LIAYO",exportado:new Date().toISOString(),...S},null,1);
     $("#dl").onclick=()=>{try{const b=new Blob([json()],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="liayo-respaldo-"+dayKey(Date.now())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia descargada (si tu navegador lo permite)")}catch(e){toast("No se pudo descargar. Usa Copiar.")}};
     $("#cp").onclick=()=>{const t=json();navigator.clipboard?.writeText(t).then(()=>toast("Copia copiada"),()=>{$("#paste").value=t;$("#paste").select();toast("Selecciona y copia el texto")})??($("#paste").value=t)};
     const restore=txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw 0;S={products:d.products,sales:d.sales,v:1,queue:S.queue||[],cloudUser:S.cloudUser||null};if(CLOUD.user){d.products.forEach(p=>S.queue.push({t:"product",id:p.id}));d.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}));setTimeout(kick,0)}cart={};save();render();toast("Copia restaurada: "+S.sales.length+" ventas")}catch(e){toast("Ese texto no es una copia válida de LIAYO")}};
     $("#rf").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(f)};
-    $("#rp").onclick=()=>restore($("#paste").value);bindCloud();
-    let armed=false;$("#rs").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para borrar todo y cargar ejemplos";return}if(CLOUD.user){toast("Cierra la sesión de la nube para cargar ejemplos");return}S=seed();cart={};save();render();toast("Datos de ejemplo cargados")};
+    $("#rp").onclick=()=>restore($("#paste").value);
+    let armed=false;$("#rs").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para borrar todo y cargar ejemplos";return}if(CLOUD.user){toast("Cierra la sesión de la nube para cargar ejemplos");return}S=seed();cart={};save();render();toast("Datos de ejemplo cargados")};}bindCloud();
   }
-  if(!h.querySelector('.back')){h.insertAdjacentHTML('afterbegin',`<img class="logo" src="${LOGO}" alt="LIAYO" width="42" height="42">`);const n=lowList().length;
-    h.insertAdjacentHTML('beforeend',`<button class="bell" id="bell" aria-label="Productos por reponer: ${n}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>${n?`<span class="badge">${n}</span>`:""}</button>`);$("#bell").onclick=lowSheet}
+  if(!h.querySelector('.back')){h.insertAdjacentHTML('afterbegin',`<img class="logo" src="${LOGO}" alt="LIAYO" width="42" height="42">`);const n=lowList().length;if(isAdmin())
+    h.insertAdjacentHTML('beforeend',`<button class="bell" id="bell" aria-label="Productos por reponer: ${n}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>${n?`<span class="badge">${n}</span>`:""}</button>`);if($("#bell"))$("#bell").onclick=lowSheet}
 }
 
 function stockAlert(list){setTimeout(()=>toast("Stock bajo: "+list.map(p=>p.name+" ("+qty(p.stock,p.unit)+")").join(", "),4500),2300);
@@ -338,7 +345,7 @@ const cfg=()=>{const c=window.LIAYO_SUPABASE;return c&&c.url&&c.anonKey?c:null};
 function loadScript(src){return new Promise((ok,ko)=>{const x=document.createElement("script");x.src=src;x.onload=ok;x.onerror=()=>ko(new Error("No se pudo cargar Supabase"));document.head.appendChild(x)})}
 const errMsg=e=>{const m=(e&&(e.message||e.error_description))||String(e);return /fetch|network/i.test(m)?"Sin conexión a internet.":m};
 function authMsg(e){const m=(e&&e.message)||"";if(/invalid login/i.test(m))return "Correo o contraseña incorrectos.";if(/already registered|already been registered/i.test(m))return "Ese correo ya tiene cuenta: toca Ingresar.";if(/not confirmed/i.test(m))return "Confirma tu correo antes de ingresar.";return errMsg(e)}
-function setSync(st,msg){CLOUD.state=st;CLOUD.msg=msg||"";if(st==="ok")CLOUD.last=Date.now();if(view.tab==="respaldo"&&!$("#layer").innerHTML)render()}
+function setSync(st,msg){CLOUD.state=st;CLOUD.msg=msg||"";if(st==="ok")CLOUD.last=Date.now();if((view.tab==="respaldo"||gated())&&!$("#layer").innerHTML)render()}
 function enqueue(op){if(!CLOUD.user)return;(S.queue=S.queue||[]).push(op);save();kick()}
 let flushP=null,syncP=null;
 function flush(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(flushP)return flushP;
@@ -347,7 +354,7 @@ function kick(){if(!CLOUD.user)return;if(!syncP)setSync("sync");flush().then(()=
 async function runOp(op){const sb=CLOUD.sb,now=new Date().toISOString();
   if(op.t==="product"){const p=S.products.find(x=>x.id===op.id);
     if(!p){const r=await sb.from("products").update({deleted:true,updated_at:now}).eq("id",op.id);if(r.error)throw r.error;return}
-    if(p.img&&p.img.startsWith("data:image/jpeg")){const blob=await (await fetch(p.img)).blob();const path=CLOUD.user.id+"/"+p.id+"-"+Date.now()+".jpg";
+    if(p.img&&p.img.startsWith("data:image/jpeg")){const blob=await (await fetch(p.img)).blob();const path="productos/"+p.id+"-"+Date.now()+".jpg";
       const up=await sb.storage.from("fotos").upload(path,blob,{contentType:"image/jpeg",upsert:true});if(up.error)throw up.error;
       p.img=sb.storage.from("fotos").getPublicUrl(path).data.publicUrl;save()}
     const r=await sb.from("products").upsert({id:p.id,name:p.name,unit:p.unit,stock:p.stock,price:p.price,cost:p.cost??null,min_stock:p.min??null,img_url:p.img&&!p.img.startsWith("data:")?p.img:null,deleted:false,updated_at:now});
@@ -356,24 +363,27 @@ async function runOp(op){const sb=CLOUD.sb,now=new Date().toISOString();
     const r=await sb.rpc("register_sale",{p_id:x.id,p_ts:new Date(x.ts).toISOString(),p_total:x.total,p_items:x.items});if(r.error)throw r.error}
   else if(op.t==="sale_raw"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
     const r=await sb.from("sales").upsert({id:x.id,ts:new Date(x.ts).toISOString(),total:x.total,items:x.items});if(r.error)throw r.error}}
-async function adopt(){const r=await CLOUD.sb.from("products").select("id",{count:"exact",head:true});if(r.error)throw r.error;S.queue=[];
+async function adopt(){S.queue=[];cart={};if(CLOUD.role!=="admin"){S.products=[];S.sales=[];save();return}const r=await CLOUD.sb.from("products").select("id",{count:"exact",head:true});if(r.error)throw r.error;S.queue=[];
   if(!r.count){S.products=S.products.filter(p=>!p.demo);S.sales=S.sales.filter(x=>!x.demo);
     S.products.forEach(p=>S.queue.push({t:"product",id:p.id}));S.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}))}
   save()}
 async function pull(){if(S.queue.length)return;const sb=CLOUD.sb;
-  const pr=await sb.from("products").select("*").eq("deleted",false).order("name");if(pr.error)throw pr.error;
-  let rows=[];for(let from=0;;from+=1000){const r=await sb.from("sales").select("id,ts,total,items").order("ts").range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break}
+  const A=CLOUD.role==="admin";const pr=await (A?sb.from("products").select("*").eq("deleted",false):sb.from("catalogo").select("*")).order("name");if(pr.error)throw pr.error;
+  let rows=[];for(let from=0;;from+=1000){const r=await sb.from(A?"sales":"ventas_hoy").select("id,ts,total,items").order("ts").range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break}
   if(S.queue.length)return;
   S.products=pr.data.map(r=>({id:r.id,name:r.name,unit:r.unit,stock:+r.stock,price:+r.price,cost:r.cost==null?null:+r.cost,min:r.min_stock==null?null:+r.min_stock,img:r.img_url||null}));
   S.sales=rows.map(r=>({id:r.id,ts:Date.parse(r.ts),total:+r.total,items:r.items}));
   for(const id in cart)if(!S.products.some(p=>p.id===id))delete cart[id];save()}
 function cloudSync(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(syncP)return syncP;
-  syncP=(async()=>{await null;setSync("sync");try{if(S.cloudUser!==CLOUD.user.id){await adopt();S.cloudUser=CLOUD.user.id;save()}
+  syncP=(async()=>{await null;setSync("sync");try{try{const pr=await CLOUD.sb.from("profiles").select("role").eq("user_id",CLOUD.user.id);if(pr.error)throw pr.error;CLOUD.role=(pr.data&&pr.data[0]&&pr.data[0].role)||"pendiente"}
+    catch(e){if(S.cloudUser===CLOUD.user.id&&S.cloudRole)CLOUD.role=S.cloudRole;else throw e}
+    if(!ROLE_OK(CLOUD.role)){syncP=null;setSync("ok");return}
+    if(S.cloudUser!==CLOUD.user.id){await adopt();S.cloudUser=CLOUD.user.id}S.cloudRole=CLOUD.role;save();
     await flush();await pull();syncP=null;setSync("ok")}catch(e){syncP=null;setSync(navigator.onLine?"err":"offline",errMsg(e))}finally{syncP=null;if(!$("#layer").innerHTML)render()}})();return syncP}
 async function cloudInit(){if(!cfg())return;const c=cfg();CLOUD.state="loading";
   try{if(!window.supabase)await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js");
     CLOUD.sb=window.supabase.createClient(c.url,c.anonKey,{auth:{persistSession:true,autoRefreshToken:true}});
-    const {data}=await CLOUD.sb.auth.getSession();CLOUD.user=data&&data.session?data.session.user:null;CLOUD.ready=true;
+    const {data}=await CLOUD.sb.auth.getSession();CLOUD.user=data&&data.session?data.session.user:null;if(CLOUD.user&&S.cloudUser===CLOUD.user.id)CLOUD.role=S.cloudRole||null;CLOUD.ready=true;
     CLOUD.sb.auth.onAuthStateChange((ev,ses)=>{const u=ses?ses.user:null;const changed=(u&&u.id)!==(CLOUD.user&&CLOUD.user.id);CLOUD.user=u;if(changed){if(u)cloudSync();else setSync("out")}});
     if(CLOUD.user)await cloudSync();else setSync("out")}
   catch(e){CLOUD.ready=true;setSync("err",errMsg(e))}
@@ -389,7 +399,7 @@ function cloudHTML(){const H='<div class="section-h" style="margin-top:4px">Nube
     <div class="two"><button class="btn" id="cin">Ingresar</button><button class="btn ghost" id="cup">Crear cuenta</button></div>`;
   const n=(S.queue||[]).length;
   const st={sync:"Sincronizando…",ok:"Sincronizado"+(CLOUD.last?" a las "+hour(CLOUD.last):""),offline:"Sin conexión",err:"Error al sincronizar"}[CLOUD.state]||"Conectado";
-  return H+`<div class="row" style="cursor:default"><div class="mid"><span class="n">${esc(CLOUD.user.email||"Cuenta")}</span><span class="m"><span class="chip ${CLOUD.state==="ok"||CLOUD.state==="sync"?"ok":"sp"}">${st}</span>${n?" · "+n+" "+(n===1?"cambio pendiente":"cambios pendientes"):""}</span>${CLOUD.state==="err"||CLOUD.state==="offline"?`<span class="m">${esc(CLOUD.state==="offline"?"Los cambios se enviarán cuando vuelva internet.":CLOUD.msg)}</span>`:""}</div></div>
+  return H+`<div class="row" style="cursor:default"><div class="mid"><span class="n">${esc(CLOUD.user.email||"Cuenta")} · ${CLOUD.role==="admin"?"Administrador":"Vendedor"}</span><span class="m"><span class="chip ${CLOUD.state==="ok"||CLOUD.state==="sync"?"ok":"sp"}">${st}</span>${n?" · "+n+" "+(n===1?"cambio pendiente":"cambios pendientes"):""}</span>${CLOUD.state==="err"||CLOUD.state==="offline"?`<span class="m">${esc(CLOUD.state==="offline"?"Los cambios se enviarán cuando vuelva internet.":CLOUD.msg)}</span>`:""}</div></div>
     <div class="two" style="margin-top:8px"><button class="btn ghost" id="csync">Sincronizar ahora</button><button class="btn ghost" id="cout">Cerrar sesión</button></div>`}
 function bindCloud(){const g=id=>document.getElementById(id);
   const auth=async kind=>{const e=g("ce").value.trim(),pw=g("cpw").value,er=g("cerr");
@@ -400,9 +410,31 @@ function bindCloud(){const g=id=>document.getElementById(id);
       CLOUD.user=r.data.session.user;await cloudSync();toast("Conectado a la nube")}catch(x){if(g("cerr"))g("cerr").textContent=authMsg(x)}};
   if(g("cin"))g("cin").onclick=()=>auth("in");if(g("cup"))g("cup").onclick=()=>auth("up");
   if(g("csync"))g("csync").onclick=()=>cloudSync();
+  if(g("crefresh"))g("crefresh").onclick=()=>cloudSync();
+  document.querySelectorAll("[data-u]").forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await CLOUD.sb.rpc("set_role",{p_user:b.dataset.u,p_role:b.dataset.role});
+    if(r.error){b.disabled=false;toast(errMsg(r.error))}else{toast(b.dataset.role==="vendedor"?"Vendedor aprobado":"Acceso quitado");loadTeam()}});
+  if(CLOUD.user&&isAdmin()&&!CLOUD.team&&!CLOUD.teamLoading){CLOUD.teamLoading=true;loadTeam().finally(()=>{CLOUD.teamLoading=false})}
   if(g("cout")){let armed=false;g("cout").onclick=async e=>{const n=(S.queue||[]).length;
     if(!armed){armed=true;e.target.textContent=n?n+" cambios sin enviar. Toca otra vez para salir":"Toca otra vez para salir";return}
-    try{await CLOUD.sb.auth.signOut()}catch(x){}CLOUD.user=null;S.cloudUser=null;S.queue=[];save();setSync("out");render();toast("Sesión cerrada")}}}
+    try{await CLOUD.sb.auth.signOut()}catch(x){}CLOUD.user=null;CLOUD.role=null;CLOUD.team=null;S.cloudUser=null;S.cloudRole=null;S.queue=[];S.products=[];S.sales=[];cart={};save();setSync("out");render();toast("Sesión cerrada")}}}
+
+function renderGate(){$("#tabs").hidden=true;$("#extra").innerHTML="";$("#hdr").innerHTML="";const m=$("#main");
+  const top=`<div class="gate"><img src="${LOGO}" alt="" width="84" height="84"><h1>LIAYO</h1><p class="m">Inventario y ventas</p></div>`;
+  let body;
+  if(!CLOUD.ready)body='<p class="note">Conectando…</p>';
+  else if(!CLOUD.user)body=`<div class="field"><label for="ce">Correo</label><input class="inp" id="ce" type="email" autocomplete="email"></div>
+    <div class="field"><label for="cpw">Contraseña</label><input class="inp" id="cpw" type="password" autocomplete="current-password"></div>
+    <div class="err" id="cerr">${esc(CLOUD.state==="err"?CLOUD.msg:"")}</div>
+    <div class="btns"><button class="btn" id="cin">Ingresar</button><button class="btn ghost" id="cup">Crear cuenta</button></div>
+    <p class="note" style="margin-top:14px">La primera cuenta que se crea queda como administrador. Las siguientes esperan a que el administrador las apruebe como vendedores.</p>`;
+  else if(!CLOUD.role)body=CLOUD.state==="err"||CLOUD.state==="offline"?`<p class="note">No pudimos revisar tu cuenta: ${esc(CLOUD.msg)}</p><div class="btns"><button class="btn" id="crefresh">Reintentar</button><button class="btn ghost" id="cout">Cerrar sesión</button></div>`:'<p class="note">Cargando tu cuenta…</p>';
+  else body=`<p class="note"><b>${esc(CLOUD.user.email||"")}</b><br>Tu cuenta está esperando que el administrador la apruebe como vendedor. Cuando lo haga, toca el botón.</p>
+    <div class="btns"><button class="btn" id="crefresh">Ya me aprobaron</button><button class="btn ghost" id="cout">Cerrar sesión</button></div>`;
+  m.innerHTML=top+body;bindCloud()}
+async function loadTeam(){const r=await CLOUD.sb.from("profiles").select("user_id,email,role,created_at").order("created_at");if(r.error){toast(errMsg(r.error));return}CLOUD.team=r.data;if(view.tab==="respaldo"&&!$("#layer").innerHTML)render()}
+function teamHTML(){if(!CLOUD.user||!isAdmin())return "";const T=CLOUD.team;const lbl={admin:"Administrador",vendedor:"Vendedor",pendiente:"Pendiente"};
+  return '<div class="section-h">Equipo</div>'+(!T?'<p class="note">Cargando…</p>':`<div class="list">${T.map(u=>`<div class="row" style="cursor:default"><div class="mid"><span class="n">${esc(u.email||"(sin correo)")}</span><span class="m"><span class="chip ${u.role==="pendiente"?"sp":"ok"}">${lbl[u.role]||u.role}</span></span></div>${u.role==="pendiente"?`<button class="btn mini" data-role="vendedor" data-u="${esc(u.user_id)}">Aprobar</button>`:u.role==="vendedor"?`<button class="btn danger mini" data-role="pendiente" data-u="${esc(u.user_id)}">Quitar acceso</button>`:""}</div>`).join("")}</div>
+    <p class="note" style="margin-top:8px">Para sumar un vendedor: que abra la app en su teléfono y toque Crear cuenta. Aparecerá aquí como pendiente.</p>`)}
 
 function stats(sales){const r={sold:0,cost:0,profit:0,soldC:0,missing:0,by:{}};
   sales.forEach(s=>s.items.forEach(i=>{const b=r.by[i.pid]||(r.by[i.pid]={pid:i.pid,name:i.name,unit:i.unit,qty:0,sold:0,soldC:0,cost:0,profit:0,hasCost:false});

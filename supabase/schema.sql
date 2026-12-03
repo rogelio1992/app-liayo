@@ -1,11 +1,73 @@
--- LIAYO: esquema para Supabase.
+-- LIAYO: esquema para Supabase, con roles.
 -- Pégalo completo en Supabase → SQL Editor → New query → Run.
--- Se puede ejecutar más de una vez sin romper nada.
+-- Se puede ejecutar más de una vez, y también sobre la versión anterior del esquema.
+--
+-- Roles:
+--   admin     → hace todo: productos, precios de compra, todas las ventas, aprobar vendedores.
+--               Solo puede haber uno. La primera cuenta creada queda como admin.
+--   vendedor  → ve el catálogo (sin precio de compra) y registra ventas; ve solo las ventas de hoy.
+--   pendiente → cuenta nueva sin acceso hasta que el admin la apruebe como vendedor.
 
--- Productos ---------------------------------------------------------------
+-- Perfiles y roles ------------------------------------------------------------
+create table if not exists public.profiles (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  email      text,
+  role       text not null default 'pendiente' check (role in ('admin','vendedor','pendiente')),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists profiles_un_solo_admin on public.profiles(role) where role = 'admin';
+
+create or replace function public.my_role()
+returns text language sql stable security definer set search_path = public as $$
+  select role from public.profiles where user_id = auth.uid()
+$$;
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles(user_id, email, role)
+  values (new.id, new.email,
+          case when exists (select 1 from public.profiles where role = 'admin') then 'pendiente' else 'admin' end)
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Cuentas que ya existían antes de este script: la más antigua queda como admin.
+insert into public.profiles(user_id, email, role, created_at)
+select u.id, u.email, 'pendiente', u.created_at from auth.users u
+on conflict (user_id) do nothing;
+update public.profiles set role = 'admin'
+ where user_id = (select user_id from public.profiles order by created_at limit 1)
+   and not exists (select 1 from public.profiles where role = 'admin');
+
+alter table public.profiles enable row level security;
+drop policy if exists "perfil: ver" on public.profiles;
+create policy "perfil: ver" on public.profiles for select to authenticated
+  using (user_id = auth.uid() or public.my_role() = 'admin');
+
+create or replace function public.set_role(p_user uuid, p_role text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'admin' then
+    raise exception 'Solo el administrador puede cambiar roles';
+  end if;
+  if p_role not in ('vendedor','pendiente') then
+    raise exception 'Rol no válido';
+  end if;
+  if p_user = auth.uid() then
+    raise exception 'No puedes cambiar tu propio rol';
+  end if;
+  update public.profiles set role = p_role where user_id = p_user;
+end;
+$$;
+
+-- Productos ---------------------------------------------------------------------
 create table if not exists public.products (
   id          text primary key,
-  owner       uuid not null default auth.uid() references auth.users(id) on delete cascade,
   name        text not null,
   unit        text not null default 'u' check (unit in ('lb','kg','u','L','paq')),
   stock       numeric not null default 0,
@@ -16,82 +78,132 @@ create table if not exists public.products (
   deleted     boolean not null default false,
   updated_at  timestamptz not null default now()
 );
-create index if not exists products_owner_idx on public.products(owner);
+-- La versión anterior separaba los datos por cuenta; ahora son de la tienda.
+alter table public.products drop column if exists owner cascade;
 
--- Ventas (cada venta guarda sus productos y líneas de precio en items) ----
+-- Ventas (cada venta guarda sus productos y líneas de precio en items) -----------
 create table if not exists public.sales (
   id          text primary key,
-  owner       uuid not null default auth.uid() references auth.users(id) on delete cascade,
   ts          timestamptz not null,
   total       numeric not null,
   items       jsonb not null,
+  seller      uuid references auth.users(id) on delete set null default auth.uid(),
   created_at  timestamptz not null default now()
 );
-create index if not exists sales_owner_ts_idx on public.sales(owner, ts);
+alter table public.sales drop column if exists owner cascade;
+alter table public.sales add column if not exists seller uuid references auth.users(id) on delete set null default auth.uid();
+create index if not exists sales_ts_idx on public.sales(ts);
 
--- Seguridad: cada cuenta ve y cambia solo sus datos ------------------------
--- Permisos explícitos para la API (por si el proyecto no los da automáticamente).
-grant usage on schema public to authenticated;
-grant select, insert, update, delete on public.products, public.sales to authenticated;
-revoke all on public.products, public.sales from anon;
-
+-- Permisos: las tablas completas son solo del admin -------------------------------
 alter table public.products enable row level security;
 alter table public.sales    enable row level security;
 
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.products, public.sales to authenticated;
+grant select on public.profiles to authenticated;
+revoke all on public.products, public.sales, public.profiles from anon;
+
 drop policy if exists "productos propios" on public.products;
-create policy "productos propios" on public.products for all to authenticated
-  using (owner = auth.uid()) with check (owner = auth.uid());
+drop policy if exists "ventas propias"    on public.sales;
+drop policy if exists "admin: productos"  on public.products;
+drop policy if exists "admin: ventas"     on public.sales;
+create policy "admin: productos" on public.products for all to authenticated
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+create policy "admin: ventas" on public.sales for all to authenticated
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
 
-drop policy if exists "ventas propias" on public.sales;
-create policy "ventas propias" on public.sales for all to authenticated
-  using (owner = auth.uid()) with check (owner = auth.uid());
+-- Lo que ve el vendedor ------------------------------------------------------------
+-- Catálogo sin precio de compra.
+create or replace view public.catalogo as
+  select id, name, unit, stock, price, min_stock, img_url, updated_at
+    from public.products
+   where not deleted and public.my_role() in ('admin','vendedor');
 
--- Registrar una venta y descontar stock en un solo paso --------------------
+-- Quita el precio de compra de las líneas de una venta.
+create or replace function public.strip_cost(j jsonb)
+returns jsonb language sql immutable as $$
+  select coalesce(jsonb_agg(
+           jsonb_set(it, '{lines}',
+             (select coalesce(jsonb_agg(l - 'cost'), '[]'::jsonb) from jsonb_array_elements(it->'lines') l))
+         ), '[]'::jsonb)
+    from jsonb_array_elements(j) it
+$$;
+
+-- Ventas de hoy (hora de Chile), sin precio de compra.
+create or replace view public.ventas_hoy as
+  select id, ts, total, public.strip_cost(items) as items, seller
+    from public.sales
+   where ts >= (date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago')
+     and public.my_role() in ('admin','vendedor');
+
+grant select on public.catalogo, public.ventas_hoy to authenticated;
+revoke all on public.catalogo, public.ventas_hoy from anon;
+
+-- Registrar una venta (admin o vendedor) -------------------------------------------
+-- Descuenta stock en el mismo paso y toma el precio de compra desde la tabla, no del teléfono.
 -- Si la misma venta llega dos veces (reintento sin conexión), no descuenta de nuevo.
-create or replace function public.register_sale(p_id text, p_ts timestamptz, p_total numeric, p_items jsonb)
+drop function if exists public.register_sale(text, timestamptz, numeric, jsonb);
+create function public.register_sale(p_id text, p_ts timestamptz, p_total numeric, p_items jsonb)
 returns void
 language plpgsql
-security invoker
+security definer
 set search_path = public
 as $$
 declare
-  it jsonb;
-  q  numeric;
+  it    jsonb;
+  l     jsonb;
+  c     numeric;
+  q     numeric;
+  lines jsonb;
+  v_items jsonb := '[]'::jsonb;
+  tot   numeric := 0;
 begin
-  insert into public.sales(id, ts, total, items)
-  values (p_id, p_ts, p_total, p_items)
+  if coalesce(public.my_role(), '') not in ('admin','vendedor') then
+    raise exception 'Tu cuenta no tiene permiso para registrar ventas';
+  end if;
+
+  insert into public.sales(id, ts, total, items, seller)
+  values (p_id, p_ts, p_total, p_items, auth.uid())
   on conflict (id) do nothing;
   if not found then
     return;
   end if;
 
   for it in select * from jsonb_array_elements(p_items) loop
-    select coalesce(sum((l->>'qty')::numeric), 0) into q
-      from jsonb_array_elements(it->'lines') l;
-    update public.products
-       set stock = stock - q, updated_at = now()
-     where id = it->>'pid' and owner = auth.uid();
+    select cost into c from public.products where id = it->>'pid';
+    lines := '[]'::jsonb;
+    q := 0;
+    for l in select * from jsonb_array_elements(it->'lines') loop
+      lines := lines || jsonb_build_array(jsonb_set(l, '{cost}', coalesce(to_jsonb(c), 'null'::jsonb)));
+      q   := q + (l->>'qty')::numeric;
+      tot := tot + (l->>'qty')::numeric * (l->>'price')::numeric;
+    end loop;
+    v_items := v_items || jsonb_build_array(jsonb_set(it, '{lines}', lines));
+    update public.products set stock = stock - q, updated_at = now() where id = it->>'pid';
   end loop;
+
+  update public.sales set items = v_items, total = round(tot) where id = p_id;
 end;
 $$;
-grant execute on function public.register_sale(text, timestamptz, numeric, jsonb) to authenticated;
 
--- Fotos de productos --------------------------------------------------------
--- Bucket público de lectura; cada cuenta sube solo a su carpeta (su id de usuario).
+revoke execute on function public.register_sale(text, timestamptz, numeric, jsonb) from public, anon;
+revoke execute on function public.set_role(uuid, text) from public, anon;
+grant execute on function public.register_sale(text, timestamptz, numeric, jsonb) to authenticated;
+grant execute on function public.set_role(uuid, text) to authenticated;
+grant execute on function public.my_role() to authenticated;
+
+-- Fotos de productos -------------------------------------------------------------
+-- Bucket público de lectura; solo el admin sube o cambia fotos.
 insert into storage.buckets (id, name, public)
 values ('fotos', 'fotos', true)
 on conflict (id) do nothing;
 
-drop policy if exists "fotos: ver propias"    on storage.objects;
-drop policy if exists "fotos: subir propias"  on storage.objects;
+drop policy if exists "fotos: ver propias"     on storage.objects;
+drop policy if exists "fotos: subir propias"   on storage.objects;
 drop policy if exists "fotos: cambiar propias" on storage.objects;
-drop policy if exists "fotos: borrar propias" on storage.objects;
+drop policy if exists "fotos: borrar propias"  on storage.objects;
+drop policy if exists "fotos: admin"           on storage.objects;
 
-create policy "fotos: ver propias" on storage.objects for select to authenticated
-  using (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
-create policy "fotos: subir propias" on storage.objects for insert to authenticated
-  with check (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
-create policy "fotos: cambiar propias" on storage.objects for update to authenticated
-  using (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
-create policy "fotos: borrar propias" on storage.objects for delete to authenticated
-  using (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "fotos: admin" on storage.objects for all to authenticated
+  using (bucket_id = 'fotos' and public.my_role() = 'admin')
+  with check (bucket_id = 'fotos' and public.my_role() = 'admin');

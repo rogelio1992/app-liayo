@@ -14,15 +14,24 @@ Es una página estática (`index.html`), sin compilación. En Vercel: importar e
 1. En Supabase → **SQL Editor** → New query, pega `supabase/schema.sql` y toca **Run**.
 2. En **Authentication → Sign In / Providers → Email**, deja Email activado. Si no quieres confirmar el correo al crear la cuenta, desactiva "Confirm email".
 3. En **Project Settings → API**, copia **Project URL** y la clave **anon / publishable** en `config.js`.
-4. Abre la app (en Vercel), ve a **Respaldo → Nube**, crea la cuenta e ingresa.
+4. Abre la app en Vercel y toca **Crear cuenta**. La primera cuenta queda como administrador.
 
 La primera vez que una cuenta vacía ingresa, se suben los productos y ventas reales del teléfono (no los de ejemplo). Si la cuenta ya tiene datos, el teléfono descarga los de la nube.
 
 La conexión con Supabase no funciona en la vista previa de Claude (el navegador la bloquea); úsala en el sitio de Vercel.
 
+### Roles
+
+- **Administrador**: hace todo (productos, precios de compra, resumen de ganancias, todas las ventas, respaldo) y aprueba vendedores en **Respaldo → Equipo**. Hay uno solo: la primera cuenta creada.
+- **Vendedor**: ve el catálogo sin precio de compra, registra ventas y ve solo las ventas de hoy. Menú: Ventas, Historial y Cuenta.
+- **Pendiente**: cuenta nueva sin acceso hasta que el administrador la apruebe.
+
+Con Supabase configurado, la app pide ingresar antes de mostrar datos.
+
 ### Tablas
 
-- `products`: un registro por producto (stock, precio de venta, precio de compra, mínimo, foto).
-- `sales`: una fila por venta; `items` guarda los productos y sus líneas de precio, con el costo del momento.
-- `register_sale(...)`: registra la venta y descuenta el stock en un solo paso; si la misma venta llega dos veces, no descuenta de nuevo.
-- Bucket `fotos`: fotos de productos, cada cuenta en su propia carpeta.
+- `profiles`: rol de cada cuenta. `set_role(...)` lo cambia (solo el administrador).
+- `products`: un registro por producto (stock, precio de venta, precio de compra, mínimo, foto). Solo el administrador accede a la tabla; el vendedor usa la vista `catalogo`, sin precio de compra.
+- `sales`: una fila por venta, con el vendedor que la hizo; `items` guarda los productos y sus líneas de precio, con el costo del momento. El vendedor usa la vista `ventas_hoy`, sin costos.
+- `register_sale(...)`: registra la venta y descuenta el stock en un solo paso; toma el costo desde la tabla y, si la misma venta llega dos veces, no descuenta de nuevo.
+- Bucket `fotos`: fotos de productos; solo el administrador las sube.
