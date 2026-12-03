@@ -598,11 +598,13 @@ function moveSheet(type,id){const ex=id?(S.moves||[]).find(x=>x.id===id):null;if
   const x=sh.querySelector("#mvx");if(x){let armed=false;x.onclick=()=>{if(!armed){armed=true;x.textContent="Toca otra vez para eliminar";return}
     S.moves=S.moves.filter(v=>v.id!==id);save();enqueue({t:"move",id});closeSheet();render();toast("Movimiento eliminado")}}}
 
-function stats(sales){const r={sold:0,cost:0,profit:0,soldC:0,missing:0,tips:0,by:{}};
+// Costo: siempre el precio de compra ACTUAL del producto en inventario (si lo corriges, se recalculan las ventas pasadas).
+// Solo si el producto ya no existe o no tiene precio de compra se usa el costo guardado en la venta.
+function stats(sales){const r={sold:0,cost:0,profit:0,soldC:0,missing:0,tips:0,by:{}};const CC={};S.products.forEach(p=>{if(p.cost!=null)CC[p.id]=+p.cost});
   sales.forEach(s=>{const tp=+s.tip||0;if(tp>0){r.tips+=tp;r.sold+=tp;r.profit+=tp}});
   sales.forEach(s=>s.items.forEach(i=>{const b=r.by[i.pid]||(r.by[i.pid]={pid:i.pid,name:i.name,unit:i.unit,qty:0,sold:0,soldC:0,cost:0,profit:0,hasCost:false});
-    i.lines.forEach(l=>{const v=l.qty*l.price;r.sold+=v;b.qty+=l.qty;b.sold+=v;
-      if(l.cost!=null){const c=l.qty*l.cost;r.cost+=c;r.soldC+=v;r.profit+=v-c;b.cost+=c;b.soldC+=v;b.profit+=v-c;b.hasCost=true}else r.missing+=v})}));return r}
+    const cc=CC[i.pid];i.lines.forEach(l=>{const v=l.qty*l.price;r.sold+=v;b.qty+=l.qty;b.sold+=v;const lc=cc!=null?cc:l.cost;
+      if(lc!=null){const c=l.qty*lc;r.cost+=c;r.soldC+=v;r.profit+=v-c;b.cost+=c;b.soldC+=v;b.profit+=v-c;b.hasCost=true}else r.missing+=v})}));return r}
 
 function openSheet(html){const L=$("#layer");L.innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
   $("#scrim").onclick=e=>{if(e.target.id==="scrim")closeSheet()};return L.querySelector(".sheet")}
