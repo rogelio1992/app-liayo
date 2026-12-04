@@ -295,8 +295,8 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     h.innerHTML=`<div style="flex:1"><div class="sub">Contabilidad</div><h1>Cuentas</h1></div>${S.moves.some(x=>x.demo)||demo?'<span class="demo">Datos de ejemplo</span>':""}`;
     m.innerHTML=`<div class="hero"><div class="k">Dinero disponible</div><div class="big" style="color:${A.disp<0?"var(--danger)":"var(--ink)"}">${money(A.disp)}</div>
         <div class="m">Ventas ${money(A.st.sold)} − reinvertido ${money(A.R)} − retiros ${money(A.W)}</div></div>
-      <div class="stat" style="margin-bottom:10px"><div class="k">Ganancia neta</div><div class="v" style="color:${A.st.sold-A.st.cost<0?"var(--danger)":"var(--accent)"}">${money(A.st.sold-A.st.cost)}</div>
-        <div class="m">Ventas ${money(A.st.sold)} − costo de lo vendido ${money(A.st.cost)}${A.st.tips?" (incluye propinas "+money(A.st.tips)+")":""}. Toda la ganancia, antes de separar el ${nf.format(pctN)}% para reinvertir y sin descontar retiros.</div></div>
+      <div class="stat" style="margin-bottom:10px"><div class="k">Ganancia neta</div><div class="v" style="color:${A.st.sold-A.st.cost-A.W<0?"var(--danger)":"var(--accent)"}">${money(A.st.sold-A.st.cost-A.W)}</div>
+        <div class="m">Ventas ${money(A.st.sold)} − costo de lo vendido ${money(A.st.cost)}${A.st.tips?" (incluye propinas "+money(A.st.tips)+")":""} − retiros ${money(A.W)}. Toda la ganancia, sin separar el ${nf.format(pctN)}% para reinvertir.</div></div>
       <div class="summary">
         <div class="stat"><div class="k">Para reinvertir</div><div class="v" style="color:${A.fondo<0?"var(--danger)":"var(--accent)"}">${money(A.fondo)}</div>
           <div class="m">Costo de lo vendido ${money(A.st.cost)} + ${nf.format(pctN)}% de la ganancia ${money(A.pct*A.pp)} − reinvertido ${money(A.R)}</div></div>
