@@ -296,12 +296,12 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     m.innerHTML=`<div class="hero"><div class="k">Dinero disponible</div><div class="big" style="color:${A.disp<0?"var(--danger)":"var(--ink)"}">${money(A.disp)}</div>
         <div class="m">Ventas ${money(A.st.sold)} − reinvertido ${money(A.R)} − retiros ${money(A.W)}</div></div>
       <div class="stat" style="margin-bottom:10px"><div class="k">Ganancia neta</div><div class="v" style="color:${A.st.sold-A.st.cost-A.W<0?"var(--danger)":"var(--accent)"}">${money(A.st.sold-A.st.cost-A.W)}</div>
-        <div class="m">Ventas ${money(A.st.sold)} − costo de lo vendido ${money(A.st.cost)}${A.st.tips?" (incluye propinas "+money(A.st.tips)+")":""} − retiros ${money(A.W)}. Toda la ganancia, sin separar el ${nf.format(pctN)}% para reinvertir.</div></div>
+        <div class="m">Ventas ${money(A.st.sold)} − costo de lo vendido ${money(A.st.cost)}${A.st.tips?" (incluye propinas "+money(A.st.tips)+")":""} − retiros ${money(A.W)}. De aquí sale el ${nf.format(pctN)}% para reinvertir${A.st.tips?" (las propinas van completas a la ganancia libre)":""}.</div></div>
       <div class="summary">
         <div class="stat"><div class="k">Para reinvertir</div><div class="v" style="color:${A.fondo<0?"var(--danger)":"var(--accent)"}">${money(A.fondo)}</div>
-          <div class="m">Costo de lo vendido ${money(A.st.cost)} + ${nf.format(pctN)}% de la ganancia ${money(A.pct*A.pp)} − reinvertido ${money(A.R)}</div></div>
+          <div class="m">Costo de lo vendido ${money(A.st.cost)} + ${nf.format(pctN)}% de la ganancia neta ${money(A.pct*A.pp)} − reinvertido ${money(A.R)}</div></div>
         <div class="stat"><div class="k">Ganancia libre</div><div class="v" style="color:${A.libre<0?"var(--danger)":"var(--ink)"}">${money(A.libre)}</div>
-          <div class="m">${nf.format(Math.round((100-pctN)*10)/10)}% de la ganancia ${money((1-A.pct)*A.pp)}${A.st.tips?" + propinas "+money(A.st.tips):""}${A.st.missing?" + ventas sin costo "+money(A.st.missing):""} − retiros ${money(A.W)}</div></div></div>
+          <div class="m">${nf.format(Math.round((100-pctN)*10)/10)}% de la ganancia neta ${money((1-A.pct)*A.pp)}${A.st.tips?" + propinas "+money(A.st.tips):""}${A.st.missing?" + ventas sin costo "+money(A.st.missing):""}</div></div></div>
       ${A.fondo<0?'<p class="note" style="margin-bottom:12px">Reinvertiste más de lo que te tocaba según el porcentaje. La diferencia sale de la ganancia libre.</p>':""}
       <div class="two"><button class="btn" id="mvR">Registrar reinversión</button><button class="btn ghost" id="mvW">Registrar retiro o gasto</button></div>
       <div class="section-h">Ganancia que va a reinversión</div>
@@ -584,10 +584,10 @@ function saleSheet(id){const s0=S.sales.find(x=>x.id===id);if(!s0)return;const E
 
 function accounts(){const st=stats(S.sales);const pct=((S.settings&&S.settings.reinvestPct!=null)?S.settings.reinvestPct:33)/100;
   const R=(S.moves||[]).filter(x=>x.type==="reinversion").reduce((a,x)=>a+x.amount,0),W=(S.moves||[]).filter(x=>x.type==="retiro").reduce((a,x)=>a+x.amount,0);
-  const pp=st.profit-st.tips;return{st,pct,R,W,pp,fondo:st.cost+pct*pp-R,libre:st.sold-st.cost-pct*pp-W,disp:st.sold-R-W}}
+  const pp=st.profit-st.tips-W;return{st,pct,R,W,pp,fondo:st.cost+pct*pp-R,libre:st.sold-st.cost-W-pct*pp,disp:st.sold-R-W}}
 function moveSheet(type,id){const ex=id?(S.moves||[]).find(x=>x.id===id):null;if(ex)type=ex.type;const RV=type==="reinversion";
   const sh=openSheet(`<h2>${ex?"Editar":"Registrar"} ${RV?"reinversión":"retiro o gasto"}</h2>
-    <p class="note" style="margin:0 0 12px">${RV?"Dinero que usaste para comprar mercancía. Se descuenta de Para reinvertir y del dinero disponible.":"Dinero que sacaste para ti o para otros gastos. Se descuenta de la ganancia libre y del dinero disponible."}</p>
+    <p class="note" style="margin:0 0 12px">${RV?"Dinero que usaste para comprar mercancía. Se descuenta de Para reinvertir y del dinero disponible.":"Dinero que sacaste para ti o para otros gastos. Se descuenta de la ganancia neta antes de separar el porcentaje para reinvertir, y del dinero disponible."}</p>
     <div class="field"><label for="mva">Monto (CUP)</label><input class="inp" id="mva" inputmode="numeric" value="${ex?ex.amount:""}" placeholder="0"></div>
     <div class="field"><label for="mvn">Nota (opcional)</label><input class="inp" id="mvn" maxlength="80" value="${ex?esc(ex.note||""):""}" placeholder="${RV?"Ej: compra de arroz":"Ej: pago de luz"}"></div>
     <div class="field"><label for="mvd">Fecha</label><input class="inp" id="mvd" type="date" value="${dayKey(ex?ex.ts:Date.now())}"></div>
