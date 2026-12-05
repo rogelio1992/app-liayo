@@ -91,7 +91,9 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .hero .k,.stat .k{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .hero .big{font-family:var(--f-display);font-size:38px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
 .hero .m,.stat .m{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{padding:8px 2px;font-size:13px}
+.seg.four{grid-template-columns:repeat(5,auto)}.seg.four button{padding:8px 6px;font-size:13px;white-space:nowrap}
+.daypick{display:flex;align-items:center;gap:8px;margin-top:10px}.dpb{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:var(--surface2);color:var(--ink);font-size:24px;line-height:1}.dpb:disabled{opacity:.35}
+.dpl{flex:1;position:relative;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-weight:600;cursor:pointer;overflow:hidden}.dpl input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .bar{height:6px;background:var(--surface2);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
 .gate{display:flex;flex-direction:column;align-items:center;gap:4px;padding:36px 0 22px;text-align:center}.gate img{border-radius:20px;box-shadow:var(--shadow)}.gate h1{font-family:var(--f-display);margin:10px 0 0;font-size:28px}.gate .m{color:var(--muted);margin:0}
 .btn.mini{width:auto;padding:9px 12px;font-size:13px;flex:none}
@@ -267,14 +269,15 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     if(n)x.innerHTML=`<button class="cartbar" id="cb"><span>Ver venta · ${n} ${n===1?"producto":"productos"}</span><span class="t">${money(t)}</span></button>`,$("#cb").onclick=cartSheet;
   }
   else if(view.tab==="resumen"){
-    const P=[["hoy","Hoy"],["7d","7 días"],["mes","Este mes"],["todo","Todo"]];const now=new Date();
-    const from={hoy:new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),"7d":new Date(now.getFullYear(),now.getMonth(),now.getDate()-6).getTime(),mes:new Date(now.getFullYear(),now.getMonth(),1).getTime(),todo:0}[view.period];
-    const sales=S.sales.filter(s=>s.ts>=from);const st=stats(sales);
+    const P=[["hoy","Hoy"],["7d","7 días"],["mes","Este mes"],["todo","Todo"],["dia","Un día"]];const now=new Date();const tk=dayKey(Date.now());if(!view.pday||view.pday>tk)view.pday=tk;
+    const from={hoy:new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),"7d":new Date(now.getFullYear(),now.getMonth(),now.getDate()-6).getTime(),mes:new Date(now.getFullYear(),now.getMonth(),1).getTime(),todo:0,dia:0}[view.period];
+    const sales=view.period==="dia"?S.sales.filter(s=>dayKey(s.ts)===view.pday):S.sales.filter(s=>s.ts>=from);const st=stats(sales);
     const inv=S.products.reduce((a,p)=>a+p.stock*(p.cost||0),0),invV=S.products.reduce((a,p)=>a+(p.cost!=null?p.stock*p.price:0),0);
     const noCost=S.products.filter(p=>p.cost==null).length;
     const rows=Object.values(st.by).sort((a,b)=>b.profit-a.profit);const mx=Math.max(1,...rows.map(r=>Math.abs(r.profit)));
     h.innerHTML=`<div style="flex:1"><div class="sub">Tu tienda</div><h1>Resumen</h1></div>${demo}`;
     m.innerHTML=`<div class="seg four" role="group" aria-label="Periodo">${P.map(([k,l])=>`<button type="button" data-p="${k}" aria-pressed="${view.period===k}">${l}</button>`).join("")}</div>
+      ${view.period==="dia"?`<div class="daypick"><button type="button" class="dpb" id="dprev" aria-label="Día anterior">‹</button><label class="dpl"><span>${esc(dayName(view.pday))}</span><input type="date" id="pday" value="${view.pday}" max="${tk}" aria-label="Elegir día"></label><button type="button" class="dpb" id="dnext" aria-label="Día siguiente" ${view.pday>=tk?"disabled":""}>›</button></div>`:""}
       <div class="hero"><div class="k">Ganancia · pesos cubanos (CUP)</div><div class="big" style="color:${st.profit<0?"var(--danger)":"var(--accent)"}">${money(st.profit)}</div>
         <div class="m">de ${money(st.sold)} vendidos · margen ${pct(st.soldC?(st.profit-st.tips)/st.soldC:NaN)}${st.tips?" · incluye propinas "+money(st.tips):""}</div></div>
       <div class="summary"><div class="stat"><div class="k">Ventas</div><div class="v">${money(st.sold)}</div><div class="m">${sales.length} ${sales.length===1?"venta":"ventas"}</div></div>
@@ -287,9 +290,12 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
         <span class="m">${qty(+r.qty.toFixed(3),r.unit)} · vendido ${money(r.sold)}${r.hasCost?" · costo "+money(r.cost):""}</span>
         ${r.hasCost?`<div class="bar"><i style="width:${Math.max(2,Math.abs(r.profit)/mx*100)}%;background:${r.profit<0?"var(--danger)":"var(--accent)"}"></i></div>`:""}</div>
         <div class="r">${r.hasCost?`<span style="color:${r.profit<0?"var(--danger)":"var(--ink)"}">${money(r.profit)}</span><br><span class="chip ok">${pct(r.profit/r.soldC)}</span>`:'<span class="chip sp">Sin costo</span>'}</div></div>`}).join("")}</div>`
-       :`<div class="empty">No hay ventas en este periodo.</div>`}
+       :`<div class="empty">No hay ventas ${view.period==="dia"?"en este día":"en este periodo"}.</div>`}
       ${noCost?`<p class="note" style="margin-top:12px">${noCost} ${noCost===1?"producto no tiene":"productos no tienen"} precio de compra. Agrégalo en Inventario para ver su ganancia.</p>`:""}`;
     m.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{view.period=b.dataset.p;render()});
+    if(view.period==="dia"){const shift=n=>{const [y,mo,d]=view.pday.split("-").map(Number);view.pday=dayKey(new Date(y,mo-1,d+n,12).getTime());render()};
+      $("#dprev").onclick=()=>shift(-1);$("#dnext").onclick=()=>shift(1);
+      const di=$("#pday");di.onchange=()=>{if(di.value){view.pday=di.value;render()}};di.parentElement.onclick=e=>{if(e.target!==di)try{di.showPicker()}catch(_){di.focus()}}}
   }
   else if(view.tab==="cuentas"){const A=accounts();const pctN=Math.round(A.pct*1000)/10;const mv=[...(S.moves||[])].sort((a,b)=>b.ts-a.ts);
     h.innerHTML=`<div style="flex:1"><div class="sub">Contabilidad</div><h1>Cuentas</h1></div>${S.moves.some(x=>x.demo)||demo?'<span class="demo">Datos de ejemplo</span>':""}`;
