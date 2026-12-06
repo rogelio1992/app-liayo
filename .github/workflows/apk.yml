@@ -1,0 +1,79 @@
+name: APK de Android
+
+# Arma la APK de LIAYO con la misma app que está en Vercel.
+# Corre sola cuando cambia la app en main, o a mano desde la pestaña Actions ("Run workflow").
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [index.html, config.js, icons/**, android/**, package.json, capacitor.config.json, .github/workflows/apk.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run sync
+
+      - name: Preparar la clave de firma
+        env:
+          KS: ${{ secrets.LIAYO_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::warning::Sin clave de firma (secreto LIAYO_KEYSTORE_BASE64): se arma una APK de prueba."
+            echo "LIAYO_VARIANT=debug" >> "$GITHUB_ENV"
+          else
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/liayo.jks"
+            echo "LIAYO_KEYSTORE_FILE=$RUNNER_TEMP/liayo.jks" >> "$GITHUB_ENV"
+            echo "LIAYO_VARIANT=release" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilar APK
+        working-directory: android
+        env:
+          LIAYO_KEYSTORE_PASSWORD: ${{ secrets.LIAYO_KEYSTORE_PASSWORD }}
+          LIAYO_KEY_ALIAS: ${{ secrets.LIAYO_KEY_ALIAS }}
+        run: |
+          chmod +x gradlew
+          if [ "$LIAYO_VARIANT" = release ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/LIAYO.apk"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/LIAYO.apk"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LIAYO-apk-${{ github.run_number }}
+          path: ${{ runner.temp }}/LIAYO.apk
+
+      - name: Publicar descarga
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          if [ "$LIAYO_VARIANT" = release ]; then
+            gh release create "$TAG" "$RUNNER_TEMP/LIAYO.apk" --title "LIAYO $TAG" --target "${{ github.sha }}" \
+              --notes "Descarga **LIAYO.apk** desde el teléfono e instálala. Si ya tienes LIAYO, se instala encima sin perder nada."
+          else
+            gh release create "$TAG-prueba" "$RUNNER_TEMP/LIAYO.apk" --prerelease --title "LIAYO $TAG (prueba)" --target "${{ github.sha }}" \
+              --notes "APK de prueba (firma temporal). Para instalar una versión nueva de prueba hay que desinstalar la anterior; tus datos están en Supabase."
+          fi

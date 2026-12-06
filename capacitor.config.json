@@ -1,0 +1,9 @@
+{
+  "appId": "com.liayo.tienda",
+  "appName": "LIAYO",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0B1E45" },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_liayo", "iconColor": "#1E7A4C" }
+  }
+}

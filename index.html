@@ -398,7 +398,7 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
       <div id="rzone"></div>
       ${CLOUD.user?"":'<div class="btns" style="margin-top:14px"><button class="btn ghost" id="rs">Volver a los datos de ejemplo</button></div>'}`);
     if(isAdmin()){const json=()=>JSON.stringify({app:"LIAYO",exportado:new Date().toISOString(),...S},null,1);
-    $("#dl").onclick=()=>{try{const b=new Blob([json()],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="liayo-respaldo-"+dayKey(Date.now())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia descargada (si tu navegador lo permite)")}catch(e){toast("No se pudo descargar. Usa Copiar.")}};
+    $("#dl").onclick=async()=>{if(NATIVE){try{const P=Capacitor.Plugins;const name="liayo-respaldo-"+dayKey(Date.now())+".json";const w=await P.Filesystem.writeFile({path:name,data:json(),directory:"CACHE",encoding:"utf8"});await P.Share.share({title:"Copia de LIAYO",dialogTitle:"Guardar o enviar la copia",url:w.uri})}catch(e){if(!/cancel/i.test(String(e&&e.message||e)))toast("No se pudo compartir. Usa Copiar.")}return}try{const b=new Blob([json()],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="liayo-respaldo-"+dayKey(Date.now())+".json";document.body.appendChild(a);a.click();a.remove();toast("Copia descargada (si tu navegador lo permite)")}catch(e){toast("No se pudo descargar. Usa Copiar.")}};
     $("#cp").onclick=()=>{const t=json();navigator.clipboard?.writeText(t).then(()=>toast("Copia copiada"),()=>{$("#paste").value=t;$("#paste").select();toast("Selecciona y copia el texto")})??($("#paste").value=t)};
     const restore=txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.products)||!Array.isArray(d.sales))throw 0;S={products:d.products,sales:d.sales,moves:d.moves||[],settings:d.settings||S.settings||{reinvestPct:33},v:1,queue:S.queue||[],cloudUser:S.cloudUser||null,cloudRole:S.cloudRole||null,cloudName:S.cloudName||null};if(CLOUD.user){S.moves.forEach(x=>S.queue.push({t:"move",id:x.id}));S.queue.push({t:"settings"})}if(CLOUD.user){d.products.forEach(p=>S.queue.push({t:"product",id:p.id}));d.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}));setTimeout(kick,0)}cart={};save();render();toast("Copia restaurada: "+S.sales.length+" ventas")}catch(e){toast("Ese texto no es una copia válida de LIAYO")}};
     $("#rf").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(f)};
@@ -412,11 +412,15 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
 
 function stockAlert(list){setTimeout(()=>toast("Stock bajo: "+list.map(p=>p.name+" ("+qty(p.stock,p.unit)+")").join(", "),4500),2300);
   sysNotify(list.length===1?"Stock bajo: "+list[0].name:"Stock bajo en "+list.length+" productos",list.map(p=>p.name+": quedan "+qty(p.stock,p.unit)).join("\n"))}
-function notifStatus(){if(!("Notification" in window))return "Este navegador no permite notificaciones. En la APK llegarán siempre.";const p=Notification.permission;
+// Dentro de la APK (Capacitor) los avisos usan las notificaciones nativas de Android.
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());const LN=()=>NATIVE&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;let nativePerm="prompt";
+if(LN())LN().checkPermissions().then(r=>{nativePerm=r.display}).catch(()=>{});
+function notifStatus(){if(LN())return nativePerm==="granted"?"Activadas: te avisaremos en el teléfono cuando un producto llegue a su mínimo.":nativePerm==="denied"?"Bloqueadas. Actívalas en Ajustes del teléfono → Aplicaciones → LIAYO → Notificaciones.":"Aún no están activadas. Toca el botón y acepta el permiso.";
+  if(!("Notification" in window))return "Este navegador no permite notificaciones. En la APK llegarán siempre.";const p=Notification.permission;
   return p==="granted"?"Activadas: te avisaremos en el teléfono cuando un producto llegue a su mínimo.":p==="denied"?"Bloqueadas en este navegador. En la vista previa de Claude no funcionan: abre el sitio de Vercel y actívalas ahí.":"Aún no están activadas. Toca el botón y acepta el permiso."}
-async function sysNotify(title,body){try{if(!("Notification" in window)||Notification.permission!=="granted")return;const reg="serviceWorker" in navigator?await navigator.serviceWorker.getRegistration():null;
+async function sysNotify(title,body){if(LN()){try{await LN().schedule({notifications:[{id:Math.floor(Date.now()%2e9),title,body,smallIcon:"ic_stat_liayo",iconColor:"#1E7A4C"}]})}catch(e){}return}try{if(!("Notification" in window)||Notification.permission!=="granted")return;const reg="serviceWorker" in navigator?await navigator.serviceWorker.getRegistration():null;
   const o={body,icon:"icons/icon-192.png",badge:"icons/favicon-32.png",tag:"liayo-stock",renotify:true};if(reg)await reg.showNotification(title,o);else new Notification(title,o)}catch(e){}}
-async function enableNotif(){try{if("serviceWorker" in navigator)await navigator.serviceWorker.register("sw.js").catch(()=>{});
+async function enableNotif(){if(LN()){try{const r=await LN().requestPermissions();nativePerm=r.display;if(r.display==="granted"){await sysNotify("LIAYO","Así se verán los avisos de stock bajo.");toast("Notificaciones activadas")}else toast("No se activaron las notificaciones")}catch(e){toast("No se pudieron activar las notificaciones")}return}try{if("serviceWorker" in navigator)await navigator.serviceWorker.register("sw.js").catch(()=>{});
   if(!("Notification" in window)){toast("Este navegador no permite notificaciones");return}const r=await Notification.requestPermission();
   if(r==="granted"){await sysNotify("LIAYO","Así se verán los avisos de stock bajo.");toast("Notificaciones activadas")}else toast("No se activaron las notificaciones")}catch(e){toast("Aquí no se pueden activar las notificaciones")}}
 function lowSheet(){const L=lowList();const sh=openSheet(`<h2>Por reponer</h2>${L.length?`<div class="list">${L.map(p=>`<button class="row" data-id="${p.id}"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(p.name)}</span><span class="m">Aviso al llegar a ${qty(minOf(p),p.unit)}</span></div><div class="r" style="color:var(--danger)">${qty(p.stock,p.unit)}</div></button>`).join("")}</div>`:`<div class="empty">Todo tiene stock suficiente.</div>`}
@@ -706,7 +710,7 @@ function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;cons
   const del=sh.querySelector("#del");if(del){let armed=false;del.onclick=()=>{if(!armed){armed=true;del.textContent="Toca otra vez para eliminar";return}S.products=S.products.filter(x=>x.id!==pid);delete cart[pid];save();enqueue({t:"product",id:pid});closeSheet();render();toast("Producto eliminado")}}
 }
 
-try{if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+try{if(!NATIVE&&"serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 render();
 cloudInit();
 })();
