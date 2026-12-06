@@ -156,6 +156,9 @@ create table if not exists public.movements (
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now()
 );
+-- 'transferencia': pasar dinero de la ganancia neta al fondo para reinvertir.
+alter table public.movements drop constraint if exists movements_type_check;
+alter table public.movements add constraint movements_type_check check (type in ('reinversion','retiro','transferencia'));
 create table if not exists public.settings (
   key        text primary key,
   value      jsonb not null,

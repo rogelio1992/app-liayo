@@ -115,7 +115,7 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .eitem{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}.eitem .en{font-weight:600}
 .sprow.plain{background:var(--surface2)}.sprow.plain .x{color:var(--muted)}
 .pctrow{display:flex;gap:8px;align-items:center}.pctrow .inp{width:90px;flex:none}.pctrow .btn{width:auto;padding:11px 16px}
-.mv-reinversion{background:var(--accent-soft);color:var(--accent)}.mv-retiro{background:var(--special-soft);color:var(--special)}
+.mv-reinversion{background:var(--accent-soft);color:var(--accent)}.mv-retiro{background:var(--special-soft);color:var(--special)}.mv-transferencia{background:var(--surface2);color:var(--ink)}
 .tipl{color:var(--accent);font-weight:500}
 .empty{text-align:center;color:var(--muted);padding:40px 12px;line-height:1.5}
 /* sheet */
@@ -206,7 +206,7 @@ function placeholder(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%
   return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)}
 const img=p=>p.img||placeholder(p.name);
 
-function demoMoves(){return[{id:uid(),ts:Date.now()-2*864e5,type:"reinversion",amount:8000,note:"Compra de arroz y aceite",demo:true},{id:uid(),ts:Date.now()-864e5,type:"retiro",amount:1500,note:"Gasto personal",demo:true}]}
+function demoMoves(){return[{id:uid(),ts:Date.now()-2*864e5,type:"reinversion",amount:8000,note:"Compra de arroz y aceite",demo:true},{id:uid(),ts:Date.now()-864e5,type:"transferencia",amount:2000,note:"Para comprar más mercancía",demo:true},{id:uid(),ts:Date.now()-864e5,type:"retiro",amount:1500,note:"Gasto personal",demo:true}]}
 function seed(){
   const P=[["Arroz","lb",42.5,250],["Azúcar","lb",30,300],["Frijoles negros","lb",18.75,450],["Queso blanco","lb",6.4,1200],
    ["Pollo (muslo)","lb",12.3,700],["Aceite 1 L","u",14,1000],["Huevos (cartón 30)","u",6,3000],["Harina","lb",25,280],["Café molido 250 g","paq",3,900],["Leche en polvo","kg",8,2400]]
@@ -306,25 +306,19 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     h.innerHTML=`<div style="flex:1"><div class="sub">Contabilidad</div><h1>Cuentas</h1></div>${S.moves.some(x=>x.demo)||demo?'<span class="demo">Datos de ejemplo</span>':""}`;
     m.innerHTML=`<div class="hero"><div class="k">Dinero disponible</div><div class="big" style="color:${A.disp<0?"var(--danger)":"var(--ink)"}">${money(A.disp)}</div>
         <div class="m">Ventas ${money(A.st.sold)} − reinvertido ${money(A.R)} − retiros ${money(A.W)}</div></div>
-      <div class="stat" style="margin-bottom:10px"><div class="k">Ganancia neta</div><div class="v" style="color:${A.st.sold-A.st.cost-A.W<0?"var(--danger)":"var(--accent)"}">${money(A.st.sold-A.st.cost-A.W)}</div>
-        <div class="m">Ventas ${money(A.st.sold)} − costo de lo vendido ${money(A.st.cost)}${A.st.tips?" (incluye propinas "+money(A.st.tips)+")":""} − retiros ${money(A.W)}. De aquí sale el ${nf.format(pctN)}% para reinvertir${A.st.tips?" (las propinas van completas a la ganancia libre)":""}.</div></div>
       <div class="summary">
-        <div class="stat"><div class="k">Para reinvertir</div><div class="v" style="color:${A.fondo<0?"var(--danger)":"var(--accent)"}">${money(A.fondo)}</div>
-          <div class="m">Costo de lo vendido ${money(A.st.cost)} + ${nf.format(pctN)}% de la ganancia neta ${money(A.pct*A.pp)} − reinvertido ${money(A.R)}</div></div>
-        <div class="stat"><div class="k">Ganancia libre</div><div class="v" style="color:${A.libre<0?"var(--danger)":"var(--ink)"}">${money(A.libre)}</div>
-          <div class="m">${nf.format(Math.round((100-pctN)*10)/10)}% de la ganancia neta ${money((1-A.pct)*A.pp)}${A.st.tips?" + propinas "+money(A.st.tips):""}${A.st.missing?" + ventas sin costo "+money(A.st.missing):""}</div></div></div>
-      ${A.fondo<0?'<p class="note" style="margin-bottom:12px">Reinvertiste más de lo que te tocaba según el porcentaje. La diferencia sale de la ganancia libre.</p>':""}
-      <div class="two"><button class="btn" id="mvR">Registrar reinversión</button><button class="btn ghost" id="mvW">Registrar retiro o gasto</button></div>
-      <div class="section-h">Ganancia que va a reinversión</div>
-      <div class="pctrow"><input class="inp" id="pctIn" inputmode="decimal" value="${nf.format(pctN)}" aria-label="Porcentaje de la ganancia para reinvertir"><span>%</span><button class="btn ghost" id="pctSave">Guardar</button></div>
+        <div class="stat"><div class="k">Ganancia neta</div><div class="v" style="color:${A.neta<0?"var(--danger)":"var(--accent)"}">${money(A.neta)}</div>
+          <div class="m">Ventas ${money(A.st.sold)} − costo de lo vendido ${money(A.st.cost)}${A.st.tips?" (incluye propinas "+money(A.st.tips)+")":""} − retiros ${money(A.W)}${A.T?" − pasado a reinversión "+money(A.T):""}</div></div>
+        <div class="stat"><div class="k">Para reinvertir</div><div class="v" style="color:${A.fondo<0?"var(--danger)":"var(--ink)"}">${money(A.fondo)}</div>
+          <div class="m">Costo de lo vendido ${money(A.st.cost)}${A.T?" + pasado de la ganancia "+money(A.T):""} − reinvertido ${money(A.R)}</div></div></div>
+      ${A.fondo<0?'<p class="note" style="margin-bottom:12px">Reinvertiste más de lo que hay para reinvertir. Usa "Pasar ganancia a reinversión" para cubrir la diferencia con tu ganancia.</p>':""}
+      <div class="btns" style="margin-top:0"><button class="btn" id="mvT">Pasar ganancia a reinversión</button><div class="two"><button class="btn ghost" id="mvR">Registrar reinversión</button><button class="btn ghost" id="mvW">Registrar retiro o gasto</button></div></div>
       <div class="section-h">Movimientos</div>
-      ${mv.length?`<div class="list">${mv.map(x=>`<button class="row" data-mv="${x.id}"><span class="avatar mv-${x.type}" aria-hidden="true">${x.type==="reinversion"?"R":"G"}</span><div class="mid"><span class="n">${x.type==="reinversion"?"Reinversión":"Retiro o gasto"}</span><span class="m">${esc(dayName(dayKey(x.ts)))}${x.note?" · "+esc(x.note):""}</span></div><div class="r" style="color:var(--danger)">−${money(x.amount)}</div></button>`).join("")}</div>`
-        :'<div class="empty">Aún no registras reinversiones ni retiros.<br>Cuando compres mercancía o saques dinero, regístralo aquí.</div>'}
-      <p class="note" style="margin-top:12px">Los montos se calculan con todas las ventas guardadas. Las ventas de productos sin precio de compra cuentan completas como ganancia libre.</p>`;
-    $("#mvR").onclick=()=>moveSheet("reinversion");$("#mvW").onclick=()=>moveSheet("retiro");
+      ${mv.length?`<div class="list">${mv.map(x=>`<button class="row" data-mv="${x.id}"><span class="avatar mv-${x.type}" aria-hidden="true">${{reinversion:"R",retiro:"G",transferencia:"T"}[x.type]||"?"}</span><div class="mid"><span class="n">${MVN[x.type]||x.type}</span><span class="m">${esc(dayName(dayKey(x.ts)))}${x.note?" · "+esc(x.note):""}</span></div><div class="r" style="color:${x.type==="transferencia"?"var(--ink)":"var(--danger)"}">${x.type==="transferencia"?"":"−"}${money(x.amount)}</div></button>`).join("")}</div>`
+        :'<div class="empty">Aún no hay movimientos.<br>Cuando compres mercancía, saques dinero o pases ganancia a reinversión, aparecerá aquí.</div>'}
+      <p class="note" style="margin-top:12px">Los montos se calculan con todas las ventas guardadas. Las ventas de productos sin precio de compra cuentan completas como ganancia.</p>`;
+    $("#mvR").onclick=()=>moveSheet("reinversion");$("#mvT").onclick=()=>moveSheet("transferencia");$("#mvW").onclick=()=>moveSheet("retiro");
     m.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>moveSheet(null,b.dataset.mv));
-    $("#pctSave").onclick=()=>{const v=parseNum($("#pctIn").value);if(isNaN(v)||v<0||v>100){toast("Escribe un porcentaje entre 0 y 100");return}
-      S.settings={...(S.settings||{}),reinvestPct:v};save();enqueue({t:"settings"});render();toast("Porcentaje guardado: "+nf.format(v)+"%")};
   }
   else if(view.tab==="inventario"){
     h.innerHTML=`<div style="flex:1"><div class="sub">${S.products.length} productos</div><h1>Inventario</h1></div>${demo}`;
@@ -599,19 +593,22 @@ function saleSheet(id){const s0=S.sales.find(x=>x.id===id);if(!s0)return;const E
 
 function accounts(){const st=stats(S.sales);const pct=((S.settings&&S.settings.reinvestPct!=null)?S.settings.reinvestPct:33)/100;
   const R=(S.moves||[]).filter(x=>x.type==="reinversion").reduce((a,x)=>a+x.amount,0),W=(S.moves||[]).filter(x=>x.type==="retiro").reduce((a,x)=>a+x.amount,0);
-  const pp=st.profit-st.tips-W;return{st,pct,R,W,pp,fondo:st.cost+pct*pp-R,libre:st.sold-st.cost-W-pct*pp,disp:st.sold-R-W}}
-function moveSheet(type,id){const ex=id?(S.moves||[]).find(x=>x.id===id):null;if(ex)type=ex.type;const RV=type==="reinversion";
-  const sh=openSheet(`<h2>${ex?"Editar":"Registrar"} ${RV?"reinversión":"retiro o gasto"}</h2>
-    <p class="note" style="margin:0 0 12px">${RV?"Dinero que usaste para comprar mercancía. Se descuenta de Para reinvertir y del dinero disponible.":"Dinero que sacaste para ti o para otros gastos. Se descuenta de la ganancia neta antes de separar el porcentaje para reinvertir, y del dinero disponible."}</p>
+  const T=(S.moves||[]).filter(x=>x.type==="transferencia").reduce((a,x)=>a+x.amount,0);
+  return{st,pct,R,W,T,neta:st.sold-st.cost-W-T,fondo:st.cost+T-R,disp:st.sold-R-W}}
+const MVN={reinversion:"Reinversión",retiro:"Retiro o gasto",transferencia:"Pasado a reinversión"};
+function moveSheet(type,id){const ex=id?(S.moves||[]).find(x=>x.id===id):null;if(ex)type=ex.type;const RV=type==="reinversion",TR=type==="transferencia";
+  const A=accounts();
+  const sh=openSheet(`<h2>${TR?(ex?"Editar paso a reinversión":"Pasar ganancia a reinversión"):(ex?"Editar":"Registrar")+" "+(RV?"reinversión":"retiro o gasto")}</h2>
+    <p class="note" style="margin:0 0 12px">${TR?"Mueve el monto que quieras de tu ganancia neta a Para reinvertir. No sale dinero de la caja. Ganancia neta ahora: <b>"+money(A.neta+(ex?ex.amount:0))+"</b>.":RV?"Dinero que usaste para comprar mercancía. Se descuenta de Para reinvertir y del dinero disponible.":"Dinero que sacaste para ti o para otros gastos. Se descuenta de la ganancia neta y del dinero disponible."}</p>
     <div class="field"><label for="mva">Monto (CUP)</label><input class="inp" id="mva" inputmode="numeric" value="${ex?ex.amount:""}" placeholder="0"></div>
-    <div class="field"><label for="mvn">Nota (opcional)</label><input class="inp" id="mvn" maxlength="80" value="${ex?esc(ex.note||""):""}" placeholder="${RV?"Ej: compra de arroz":"Ej: pago de luz"}"></div>
+    <div class="field"><label for="mvn">Nota (opcional)</label><input class="inp" id="mvn" maxlength="80" value="${ex?esc(ex.note||""):""}" placeholder="${TR?"Ej: para comprar más mercancía":RV?"Ej: compra de arroz":"Ej: pago de luz"}"></div>
     <div class="field"><label for="mvd">Fecha</label><input class="inp" id="mvd" type="date" value="${dayKey(ex?ex.ts:Date.now())}"></div>
     <div class="err" id="mve"></div>
     <div class="btns"><button class="btn" id="mvs">${ex?"Guardar cambios":"Registrar"}</button>${ex?'<button class="btn danger" id="mvx">Eliminar movimiento</button>':""}</div>`);
   sh.querySelector("#mvs").onclick=()=>{const a=Math.round(parseNum(sh.querySelector("#mva").value));if(!(a>0)){sh.querySelector("#mve").textContent="Escribe un monto mayor que cero.";return}
     const dv=sh.querySelector("#mvd").value;let ts=ex?ex.ts:Date.now();if(dv&&dv!==dayKey(ts)){const [y,mo,d]=dv.split("-").map(Number);ts=new Date(y,mo-1,d,12).getTime()}
     const o={id:ex?ex.id:uid(),ts,type,amount:a,note:sh.querySelector("#mvn").value.trim()};
-    if(ex){Object.assign(ex,o);delete ex.demo}else S.moves.push(o);save();enqueue({t:"move",id:o.id});closeSheet();render();toast(RV?"Reinversión registrada":"Retiro registrado")};
+    if(ex){Object.assign(ex,o);delete ex.demo}else S.moves.push(o);save();enqueue({t:"move",id:o.id});closeSheet();render();toast(TR?"Pasado a reinversión":RV?"Reinversión registrada":"Retiro registrado")};
   const x=sh.querySelector("#mvx");if(x){let armed=false;x.onclick=()=>{if(!armed){armed=true;x.textContent="Toca otra vez para eliminar";return}
     S.moves=S.moves.filter(v=>v.id!==id);save();enqueue({t:"move",id});closeSheet();render();toast("Movimiento eliminado")}}}
 
