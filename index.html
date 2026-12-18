@@ -442,7 +442,7 @@ function enqueue(op){if(!CLOUD.user)return;(S.queue=S.queue||[]).push(op);save()
 let flushP=null,syncP=null;
 function flush(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(flushP)return flushP;
   flushP=(async()=>{await null;try{while(S.queue&&S.queue.length){await runOp(S.queue[0]);S.queue.shift();save()}}finally{flushP=null}})();return flushP}
-function kick(){if(!CLOUD.user)return;if(!syncP)setSync("sync");flush().then(()=>{if(!syncP)setSync("ok")},e=>setSync(navigator.onLine?"err":"offline",errMsg(e)))}
+function kick(){if(!CLOUD.user)return;if(!navigator.onLine){setSync("offline","Sin conexión");return}if(!syncP)setSync("sync");flush().then(()=>{if(!syncP)setSync("ok")},e=>setSync(navigator.onLine?"err":"offline",errMsg(e)))}
 async function runOp(op){const sb=CLOUD.sb,now=new Date().toISOString();
   if(op.t==="product"){const p=S.products.find(x=>x.id===op.id);
     if(!p){const r=await sb.from("products").update({deleted:true,updated_at:now}).eq("id",op.id);if(r.error)throw r.error;return}
@@ -474,20 +474,27 @@ async function pull(){if(S.queue.length)return;const sb=CLOUD.sb;
   if(A){S.moves=mv.data.map(r=>({id:r.id,ts:Date.parse(r.ts),type:r.type,amount:+r.amount,note:r.note||""}));const pc=se.data.find(r=>r.key==="reinvest_pct");S.settings={...(S.settings||{}),reinvestPct:pc?+pc.value:33}}else S.moves=[];
   S.sales=rows.map(r=>({id:r.id,ts:Date.parse(r.ts),total:+r.total,items:r.items,seller:r.seller||null,sellerName:r.seller_name||null,tip:+r.tip||0,transfer:+r.transfer||0}));
   for(const id in cart)if(!S.products.some(p=>p.id===id))delete cart[id];save()}
-function cloudSync(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(syncP)return syncP;
+function cloudSync(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(!navigator.onLine){setSync("offline","Sin conexión");return Promise.resolve()}if(syncP)return syncP;
   syncP=(async()=>{await null;setSync("sync");try{try{const pr=await CLOUD.sb.from("profiles").select("role,name").eq("user_id",CLOUD.user.id);if(pr.error)throw pr.error;const me=pr.data&&pr.data[0];CLOUD.role=(me&&me.role)||"pendiente";CLOUD.name=(me&&me.name)||null;S.cloudName=CLOUD.name}
     catch(e){if(S.cloudUser===CLOUD.user.id&&S.cloudRole)CLOUD.role=S.cloudRole;else throw e}
     if(!ROLE_OK(CLOUD.role)){syncP=null;setSync("ok");return}
     if(S.cloudUser!==CLOUD.user.id){await adopt();S.cloudUser=CLOUD.user.id}S.cloudRole=CLOUD.role;save();
     await flush();await pull();syncP=null;setSync("ok")}catch(e){syncP=null;setSync(navigator.onLine?"err":"offline",errMsg(e))}finally{syncP=null;if(!$("#layer").innerHTML)render()}})();return syncP}
+// Sesión guardada en el teléfono (la deja supabase-js). Con ella la app abre al instante, aunque no haya internet.
+function cachedUser(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^sb-.+-auth-token$/.test(k)){const v=JSON.parse(localStorage.getItem(k));const u=v&&(v.user||(v.currentSession&&v.currentSession.user));if(u&&u.id)return u}}}catch(e){}return null}
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error("Sin conexión")),ms))]);
 async function cloudInit(){if(!cfg())return;const c=cfg();CLOUD.state="loading";
-  try{if(!window.supabase)await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js");
+  const cu=cachedUser();if(cu&&S.cloudUser===cu.id&&S.cloudRole){CLOUD.user=cu;CLOUD.role=S.cloudRole;CLOUD.name=S.cloudName||null;CLOUD.ready=true;if(!navigator.onLine)setSync("offline","Sin conexión");render()}
+  try{if(!window.supabase){try{await loadScript("vendor/supabase.js")}catch(e){await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js")}}
     CLOUD.sb=window.supabase.createClient(c.url,c.anonKey,{auth:{persistSession:true,autoRefreshToken:true}});
-    const {data}=await CLOUD.sb.auth.getSession();CLOUD.user=data&&data.session?data.session.user:null;if(CLOUD.user&&S.cloudUser===CLOUD.user.id)CLOUD.role=S.cloudRole||null;CLOUD.ready=true;
+    let ses=null;try{const {data}=await withTimeout(CLOUD.sb.auth.getSession(),6000);ses=data&&data.session}catch(e){if(!CLOUD.user)throw e}
+    if(ses)CLOUD.user=ses.user;else if(!CLOUD.user||navigator.onLine)CLOUD.user=null;
+    if(CLOUD.user&&S.cloudUser===CLOUD.user.id)CLOUD.role=S.cloudRole||null;CLOUD.ready=true;
     CLOUD.sb.auth.onAuthStateChange((ev,ses)=>{const u=ses?ses.user:null;const changed=(u&&u.id)!==(CLOUD.user&&CLOUD.user.id);CLOUD.user=u;if(changed){if(u)cloudSync();else setSync("out")}});
     if(CLOUD.user)await cloudSync();else setSync("out")}
-  catch(e){CLOUD.ready=true;setSync("err",errMsg(e))}
-  window.addEventListener("online",kick);
+  catch(e){CLOUD.ready=true;if(CLOUD.user&&CLOUD.role)setSync("offline",errMsg(e));else setSync(navigator.onLine?"err":"offline",errMsg(e));render()}
+  if(CLOUD.listening)return;CLOUD.listening=true;
+  window.addEventListener("online",()=>{if(CLOUD.sb)cloudSync();else cloudInit()});window.addEventListener("offline",()=>{if(CLOUD.user&&!syncP&&!flushP)setSync("offline","Sin conexión")});
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&CLOUD.user)cloudSync()})}
 function cloudHTML(){const H='<div class="section-h" style="margin-top:4px">Nube · Supabase</div>';
   if(!cfg())return H+'<p class="note">Modo local: los datos se guardan solo en este teléfono. Cuando la app esté conectada a Supabase, aquí ingresarás con tu cuenta.</p>';
