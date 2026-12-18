@@ -115,8 +115,11 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .eitem{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}.eitem .en{font-weight:600}
 .sprow.plain{background:var(--surface2)}.sprow.plain .x{color:var(--muted)}
 .pctrow{display:flex;gap:8px;align-items:center}.pctrow .inp{width:90px;flex:none}.pctrow .btn{width:auto;padding:11px 16px}
-.mv-reinversion{background:var(--accent-soft);color:var(--accent)}.mv-retiro{background:var(--special-soft);color:var(--special)}.mv-transferencia{background:var(--surface2);color:var(--ink)}
-.tipl{color:var(--accent);font-weight:500}
+.mv-reinversion{background:var(--accent-soft);color:var(--accent)}.mv-retiro{background:var(--special-soft);color:var(--special)}.mv-transferencia,.mv-banco_ganancia,.mv-banco_reinversion{background:var(--surface2);color:var(--ink)}
+.tipl{color:var(--accent);font-weight:500}.split{display:flex;gap:8px;margin-top:10px}.split>div{flex:1;background:var(--surface2);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}.split b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.trfcard{margin-bottom:10px}.trfcard .btn:disabled{opacity:.45}
+.trfl{color:var(--special);font-weight:500}
+.trfrow{display:flex;gap:8px}.trfrow .inp{flex:1}.trfrow .btn{flex:none;width:auto;padding:0 16px}
 .empty{text-align:center;color:var(--muted);padding:40px 12px;line-height:1.5}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,16,12,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -305,19 +308,23 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
   else if(view.tab==="cuentas"){const A=accounts();const pctN=Math.round(A.pct*1000)/10;const mv=[...(S.moves||[])].sort((a,b)=>b.ts-a.ts);
     h.innerHTML=`<div style="flex:1"><div class="sub">Contabilidad</div><h1>Cuentas</h1></div>${S.moves.some(x=>x.demo)||demo?'<span class="demo">Datos de ejemplo</span>':""}`;
     m.innerHTML=`<div class="hero"><div class="k">Dinero disponible</div><div class="big" style="color:${A.disp<0?"var(--danger)":"var(--ink)"}">${money(A.disp)}</div>
-        <div class="m">Ventas ${money(A.st.sold)} − reinvertido ${money(A.R)} − retiros ${money(A.W)}</div></div>
+        <div class="m">Ventas ${money(A.st.sold)} − reinvertido ${money(A.R)} − retiros ${money(A.W)}</div>
+        ${A.Tin?`<div class="split"><div><span>En efectivo</span><b>${money(A.cash)}</b></div><div><span>En transferencia</span><b>${money(A.P)}</b></div></div>`:""}</div>
+      ${A.Tin?`<div class="stat trfcard"><div class="k">En transferencia</div><div class="v">${money(A.P)}</div>
+        <div class="m">Cobrado por transferencia ${money(A.Tin)}${A.Bg?" − pasado a ganancia "+money(A.Bg):""}${A.Br?" − pasado a reinversión "+money(A.Br):""}. Este dinero no cuenta en las dos cuentas de abajo hasta que lo pases.</div>
+        <div class="two" style="margin-top:10px"><button class="btn ghost" id="bkG" ${A.P>0?"":"disabled"}>Pasar a ganancia</button><button class="btn ghost" id="bkR" ${A.P>0?"":"disabled"}>Pasar a reinversión</button></div></div>`:""}
       <div class="summary">
         <div class="stat"><div class="k">Ganancia neta</div><div class="v" style="color:${A.neta<0?"var(--danger)":"var(--accent)"}">${money(A.neta)}</div>
-          <div class="m">Ventas ${money(A.st.sold)} − costo de lo vendido ${money(A.st.cost)}${A.st.tips?" (incluye propinas "+money(A.st.tips)+")":""} − retiros ${money(A.W)}${A.T?" − pasado a reinversión "+money(A.T):""}</div></div>
+          <div class="m">Ventas ${money(A.st.sold)} − costo de lo vendido ${money(A.st.cost)}${A.st.tips?" (incluye propinas "+money(A.st.tips)+")":""} − retiros ${money(A.W)}${A.T?" − pasado a reinversión "+money(A.T):""}${A.tg?" − parte en transferencia "+money(A.tg):""}${A.Bg?" + transferencia pasada "+money(A.Bg):""}</div></div>
         <div class="stat"><div class="k">Para reinvertir</div><div class="v" style="color:${A.fondo<0?"var(--danger)":"var(--ink)"}">${money(A.fondo)}</div>
-          <div class="m">Costo de lo vendido ${money(A.st.cost)}${A.T?" + pasado de la ganancia "+money(A.T):""} − reinvertido ${money(A.R)}</div></div></div>
+          <div class="m">Costo de lo vendido ${money(A.st.cost)}${A.T?" + pasado de la ganancia "+money(A.T):""} − reinvertido ${money(A.R)}${A.tc?" − parte en transferencia "+money(A.tc):""}${A.Br?" + transferencia pasada "+money(A.Br):""}</div></div></div>
       ${A.fondo<0?'<p class="note" style="margin-bottom:12px">Reinvertiste más de lo que hay para reinvertir. Usa "Pasar ganancia a reinversión" para cubrir la diferencia con tu ganancia.</p>':""}
       <div class="btns" style="margin-top:0"><button class="btn" id="mvT">Pasar ganancia a reinversión</button><div class="two"><button class="btn ghost" id="mvR">Registrar reinversión</button><button class="btn ghost" id="mvW">Registrar retiro o gasto</button></div></div>
       <div class="section-h">Movimientos</div>
-      ${mv.length?`<div class="list">${mv.map(x=>`<button class="row" data-mv="${x.id}"><span class="avatar mv-${x.type}" aria-hidden="true">${{reinversion:"R",retiro:"G",transferencia:"T"}[x.type]||"?"}</span><div class="mid"><span class="n">${MVN[x.type]||x.type}</span><span class="m">${esc(dayName(dayKey(x.ts)))}${x.note?" · "+esc(x.note):""}</span></div><div class="r" style="color:${x.type==="transferencia"?"var(--ink)":"var(--danger)"}">${x.type==="transferencia"?"":"−"}${money(x.amount)}</div></button>`).join("")}</div>`
+      ${mv.length?`<div class="list">${mv.map(x=>`<button class="row" data-mv="${x.id}"><span class="avatar mv-${x.type}" aria-hidden="true">${{reinversion:"R",retiro:"G",transferencia:"T",banco_ganancia:"$",banco_reinversion:"$"}[x.type]||"?"}</span><div class="mid"><span class="n">${MVN[x.type]||x.type}</span><span class="m">${esc(dayName(dayKey(x.ts)))}${x.note?" · "+esc(x.note):""}</span></div><div class="r" style="color:${/^(reinversion|retiro)$/.test(x.type)?"var(--danger)":"var(--ink)"}">${/^(reinversion|retiro)$/.test(x.type)?"−":""}${money(x.amount)}</div></button>`).join("")}</div>`
         :'<div class="empty">Aún no hay movimientos.<br>Cuando compres mercancía, saques dinero o pases ganancia a reinversión, aparecerá aquí.</div>'}
       <p class="note" style="margin-top:12px">Los montos se calculan con todas las ventas guardadas. Las ventas de productos sin precio de compra cuentan completas como ganancia.</p>`;
-    $("#mvR").onclick=()=>moveSheet("reinversion");$("#mvT").onclick=()=>moveSheet("transferencia");$("#mvW").onclick=()=>moveSheet("retiro");
+    $("#mvR").onclick=()=>moveSheet("reinversion");$("#mvT").onclick=()=>moveSheet("transferencia");$("#mvW").onclick=()=>moveSheet("retiro");if($("#bkG")){$("#bkG").onclick=()=>moveSheet("banco_ganancia");$("#bkR").onclick=()=>moveSheet("banco_reinversion")}
     m.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>moveSheet(null,b.dataset.mv));
   }
   else if(view.tab==="inventario"){
@@ -339,11 +346,11 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     const prodRows=ss=>aggProducts(ss).map(a=>{const p=S.products.find(x=>x.id===a.pid)||{name:a.name};return `<div class="row"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(a.name)}</span><div class="lines">${Object.values(a.lines).sort((x,y)=>x.special-y.special).map(l=>`<span class="${l.special?"spl":""}">${qty(+l.qty.toFixed(3),a.unit)} × ${money(l.price)}${l.special?" · precio especial":""}</span>`).join("")}</div></div><div class="r">${money(a.total)}</div></div>`}).join("");
     m.innerHTML=`<div class="summary ${isAdmin()?"three":""}"><div class="stat"><div class="k">Vendido</div><div class="v">${money(total)}</div></div>${isAdmin()?`<div class="stat"><div class="k">Ganancia</div><div class="v" style="color:var(--accent)">${money(st.profit)}</div></div>`:""}<div class="stat"><div class="k">Ventas</div><div class="v">${sales.length}</div></div></div>
       <div class="section-h">Por vendedor</div>
-      <div class="list">${G.map(g=>`<section class="seller"><div class="seller-h"><span class="avatar" aria-hidden="true">${esc((g.name[0]||"?").toUpperCase())}</span><div class="mid"><span class="n">${esc(g.name)}</span><span class="m">${g.sales.length} ${g.sales.length===1?"venta":"ventas"}${g.sales.some(x=>x.tip)?" · propinas "+money(g.sales.reduce((a,x)=>a+(+x.tip||0),0)):""}${isAdmin()?" · ganancia "+money(stats(g.sales).profit):""}</span></div><div class="r">${money(g.total)}</div></div>
+      <div class="list">${G.map(g=>`<section class="seller"><div class="seller-h"><span class="avatar" aria-hidden="true">${esc((g.name[0]||"?").toUpperCase())}</span><div class="mid"><span class="n">${esc(g.name)}</span><span class="m">${g.sales.length} ${g.sales.length===1?"venta":"ventas"}${g.sales.some(x=>x.tip)?" · propinas "+money(g.sales.reduce((a,x)=>a+(+x.tip||0),0)):""}${g.sales.some(x=>x.transfer)?" · transferencia "+money(g.sales.reduce((a,x)=>a+(+x.transfer||0),0)):""}${isAdmin()?" · ganancia "+money(stats(g.sales).profit):""}</span></div><div class="r">${money(g.total)}</div></div>
         <div class="list">${prodRows(g.sales)}</div></section>`).join("")}</div>
       ${G.length>1?`<div class="section-h">Todos los productos del día</div><div class="list">${prodRows(sales)}</div>`:""}
       <div class="section-h">Ventas una por una${isAdmin()?" · toca una para editarla":""}</div>
-      <div class="list">${sales.map(s=>`<${isAdmin()?"button":"div"} class="row" data-sale="${s.id}" style="align-items:flex-start"><div class="mid"><span class="n">${hour(s.ts)} · ${esc(sellerLabel(s))}</span><div class="lines">${s.items.map(i=>i.lines.map(l=>`<span class="${l.special?"spl":""}">${esc(i.name)}: ${qty(l.qty,i.unit)} × ${money(l.price)}</span>`).join("")).join("")}${s.tip?`<span class="tipl">Propina: ${money(s.tip)}</span>`:""}</div></div><div class="r">${money(s.total)}${isAdmin()?'<br><span class="chip ok">Editar</span>':""}</div></${isAdmin()?"button":"div"}>`).join("")}</div>`;
+      <div class="list">${sales.map(s=>`<${isAdmin()?"button":"div"} class="row" data-sale="${s.id}" style="align-items:flex-start"><div class="mid"><span class="n">${hour(s.ts)} · ${esc(sellerLabel(s))}</span><div class="lines">${s.items.map(i=>i.lines.map(l=>`<span class="${l.special?"spl":""}">${esc(i.name)}: ${qty(l.qty,i.unit)} × ${money(l.price)}</span>`).join("")).join("")}${s.tip?`<span class="tipl">Propina: ${money(s.tip)}</span>`:""}${s.transfer?`<span class="trfl">Por transferencia: ${money(s.transfer)}</span>`:""}</div></div><div class="r">${money(s.total)}${isAdmin()?'<br><span class="chip ok">Editar</span>':""}</div></${isAdmin()?"button":"div"}>`).join("")}</div>`;
     if(isAdmin())m.querySelectorAll("[data-sale]").forEach(b=>b.onclick=()=>saleSheet(b.dataset.sale));
   }
   else if(view.tab==="historial"){
@@ -443,27 +450,27 @@ async function runOp(op){const sb=CLOUD.sb,now=new Date().toISOString();
     const r=await sb.from("products").upsert({id:p.id,name:p.name,unit:p.unit,stock:p.stock,price:p.price,cost:p.cost??null,min_stock:p.min??null,img_url:p.img&&!p.img.startsWith("data:")?p.img:null,deleted:false,updated_at:now});
     if(r.error)throw r.error}
   else if(op.t==="sale"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
-    const r=await sb.rpc("register_sale",{p_id:x.id,p_ts:new Date(x.ts).toISOString(),p_total:x.total,p_items:x.items,p_tip:+x.tip||0});if(r.error)throw r.error}
+    const r=await sb.rpc("register_sale",{p_id:x.id,p_ts:new Date(x.ts).toISOString(),p_total:x.total,p_items:x.items,p_tip:+x.tip||0,p_transfer:+x.transfer||0});if(r.error)throw r.error}
   else if(op.t==="sale_edit"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
-    const r=await sb.rpc("update_sale",{p_id:x.id,p_items:x.items,p_tip:+x.tip||0});if(r.error)throw r.error}
+    const r=await sb.rpc("update_sale",{p_id:x.id,p_items:x.items,p_tip:+x.tip||0,p_transfer:+x.transfer||0});if(r.error)throw r.error}
   else if(op.t==="sale_del"){const r=await sb.rpc("delete_sale",{p_id:op.id});if(r.error)throw r.error}
   else if(op.t==="move"){const x=(S.moves||[]).find(v=>v.id===op.id);
     const r=x?await sb.from("movements").upsert({id:x.id,ts:new Date(x.ts).toISOString(),type:x.type,amount:x.amount,note:x.note||null}):await sb.from("movements").delete().eq("id",op.id);if(r.error)throw r.error}
   else if(op.t==="settings"){const r=await sb.from("settings").upsert({key:"reinvest_pct",value:(S.settings||{}).reinvestPct??33});if(r.error)throw r.error}
   else if(op.t==="sale_raw"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
-    const r=await sb.from("sales").upsert({id:x.id,ts:new Date(x.ts).toISOString(),total:x.total,items:x.items,seller_name:x.sellerName||null,tip:+x.tip||0});if(r.error)throw r.error}}
+    const r=await sb.from("sales").upsert({id:x.id,ts:new Date(x.ts).toISOString(),total:x.total,items:x.items,seller_name:x.sellerName||null,tip:+x.tip||0,transfer:+x.transfer||0});if(r.error)throw r.error}}
 async function adopt(){S.queue=[];cart={};if(CLOUD.role!=="admin"){S.products=[];S.sales=[];S.moves=[];save();return}const r=await CLOUD.sb.from("products").select("id",{count:"exact",head:true});if(r.error)throw r.error;S.queue=[];
   if(!r.count){S.products=S.products.filter(p=>!p.demo);S.sales=S.sales.filter(x=>!x.demo);
     S.products.forEach(p=>S.queue.push({t:"product",id:p.id}));S.sales.forEach(x=>S.queue.push({t:"sale_raw",id:x.id}));S.moves=(S.moves||[]).filter(x=>!x.demo);S.moves.forEach(x=>S.queue.push({t:"move",id:x.id}));S.queue.push({t:"settings"})}
   save()}
 async function pull(){if(S.queue.length)return;const sb=CLOUD.sb;
   const A=CLOUD.role==="admin";const pr=await (A?sb.from("products").select("*").eq("deleted",false):sb.from("catalogo").select("*")).order("name");if(pr.error)throw pr.error;
-  let rows=[];for(let from=0;;from+=1000){const r=await sb.from(A?"sales":"ventas_hoy").select("id,ts,total,items,seller,seller_name,tip").order("ts").range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break}
+  let rows=[];for(let from=0;;from+=1000){const r=await sb.from(A?"sales":"ventas_hoy").select("id,ts,total,items,seller,seller_name,tip,transfer").order("ts").range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break}
   let mv=null,se=null;if(A){mv=await sb.from("movements").select("*").order("ts");if(mv.error)throw mv.error;se=await sb.from("settings").select("*");if(se.error)throw se.error}
   if(S.queue.length)return;
   S.products=pr.data.map(r=>({id:r.id,name:r.name,unit:r.unit,stock:+r.stock,price:+r.price,cost:r.cost==null?null:+r.cost,min:r.min_stock==null?null:+r.min_stock,img:r.img_url||null}));
   if(A){S.moves=mv.data.map(r=>({id:r.id,ts:Date.parse(r.ts),type:r.type,amount:+r.amount,note:r.note||""}));const pc=se.data.find(r=>r.key==="reinvest_pct");S.settings={...(S.settings||{}),reinvestPct:pc?+pc.value:33}}else S.moves=[];
-  S.sales=rows.map(r=>({id:r.id,ts:Date.parse(r.ts),total:+r.total,items:r.items,seller:r.seller||null,sellerName:r.seller_name||null,tip:+r.tip||0}));
+  S.sales=rows.map(r=>({id:r.id,ts:Date.parse(r.ts),total:+r.total,items:r.items,seller:r.seller||null,sellerName:r.seller_name||null,tip:+r.tip||0,transfer:+r.transfer||0}));
   for(const id in cart)if(!S.products.some(p=>p.id===id))delete cart[id];save()}
 function cloudSync(){if(!CLOUD.sb||!CLOUD.user)return Promise.resolve();if(syncP)return syncP;
   syncP=(async()=>{await null;setSync("sync");try{try{const pr=await CLOUD.sb.from("profiles").select("role,name").eq("user_id",CLOUD.user.id);if(pr.error)throw pr.error;const me=pr.data&&pr.data[0];CLOUD.role=(me&&me.role)||"pendiente";CLOUD.name=(me&&me.name)||null;S.cloudName=CLOUD.name}
@@ -565,12 +572,13 @@ const qtyBy=items=>{const m={};items.forEach(i=>i.lines.forEach(l=>{m[i.pid]=(m[
 function restock(oldItems,newItems){const o=qtyBy(oldItems),n=qtyBy(newItems);new Set([...Object.keys(o),...Object.keys(n)]).forEach(pid=>{const p=S.products.find(x=>x.id===pid);if(p)p.stock=+(p.stock+(o[pid]||0)-(n[pid]||0)).toFixed(3)})}
 function saleSheet(id){const s0=S.sales.find(x=>x.id===id);if(!s0)return;const E=JSON.parse(JSON.stringify(s0.items));
   const sh=openSheet(`<h2>Editar venta</h2><p style="margin:-6px 0 12px;color:var(--muted);font-size:13px">${esc(dayName(dayKey(s0.ts)))} · ${hour(s0.ts)} · ${esc(sellerLabel(s0))}</p>
-    <div id="eitems"></div><button class="btn ghost" id="eaddbtn">+ Agregar producto</button><div id="eadd"></div><div class="field" style="margin-top:10px"><label for="etip">Propina (CUP)</label><input class="inp" id="etip" inputmode="numeric" value="${s0.tip||""}" placeholder="0"></div><div class="breakdown" id="etot"></div><div class="err" id="eerr"></div>
+    <div id="eitems"></div><button class="btn ghost" id="eaddbtn">+ Agregar producto</button><div id="eadd"></div><div class="field" style="margin-top:10px"><label for="etip">Propina (CUP)</label><input class="inp" id="etip" inputmode="numeric" value="${s0.tip||""}" placeholder="0"></div><div class="field"><label for="etrf">Pagado por transferencia (CUP)</label><input class="inp" id="etrf" inputmode="numeric" value="${s0.transfer||""}" placeholder="0"></div><div class="breakdown" id="etot"></div><div class="err" id="eerr"></div>
     <div class="btns"><button class="btn" id="esave">Guardar cambios</button><button class="btn danger" id="edel">Eliminar venta</button><button class="btn ghost" id="ecancel">Cancelar</button></div>
     <p class="note" style="margin-top:10px">Al guardar se ajusta el stock: si bajas la cantidad vuelve al inventario, y si la subes se descuenta.</p>`);
   const calc=()=>{let t=0,err="";E.forEach(it=>it.lines.forEach(l=>{if(!(l.qty>0)||!(l.price>0))err="Cada línea necesita cantidad y precio mayores que cero.";else if(!UN(it.unit).dec&&!Number.isInteger(l.qty))err=it.name+" se vende por "+UN(it.unit).one+": usa números enteros.";t+=(+l.qty||0)*(+l.price||0)}));
     const tp=Math.max(0,Math.round(parseNum(sh.querySelector("#etip").value))||0);sh.querySelector("#etot").innerHTML=`<div class="tot"><span>Total</span><span>${money(t+tp)}</span></div><div><span>Antes</span><span>${money(s0.total)}</span></div>`;
-    sh.querySelector("#eerr").textContent=err;const b=sh.querySelector("#esave");b.disabled=!!err||!E.length;b.style.opacity=b.disabled?.5:1;return{ok:!err&&E.length>0,t,tp}};
+    const tr=Math.max(0,Math.round(parseNum(sh.querySelector("#etrf").value))||0);if(!err&&tr>Math.round(t)+tp)err="La transferencia no puede ser mayor que el total ("+money(Math.round(t)+tp)+").";
+    sh.querySelector("#eerr").textContent=err;const b=sh.querySelector("#esave");b.disabled=!!err||!E.length;b.style.opacity=b.disabled?.5:1;return{ok:!err&&E.length>0,t,tp,tr}};
   const draw=()=>{sh.querySelector("#eitems").innerHTML=E.length?E.map((it,i)=>`<div class="eitem"><div class="en">${esc(it.name)}</div>${it.lines.map((l,j)=>`<div class="sprow ${l.special?"":"plain"}"><div class="field" style="margin:0"><label for="eq${i}_${j}">Cantidad (${UN(it.unit).s})</label><input class="inp" id="eq${i}_${j}" data-i="${i}" data-j="${j}" data-f="qty" inputmode="decimal" value="${nf.format(l.qty)}"></div><div class="field" style="margin:0"><label for="ep${i}_${j}">Precio por ${UN(it.unit).s}</label><input class="inp" id="ep${i}_${j}" data-i="${i}" data-j="${j}" data-f="price" inputmode="numeric" value="${l.price}"></div><button class="x" data-rm="${i}_${j}" aria-label="Quitar esta línea">×</button></div>`).join("")}</div>`).join("")
       :'<p class="note">La venta quedó sin productos. Toca Eliminar venta para borrarla.</p>';
     sh.querySelectorAll("#eitems input").forEach(inp=>inp.oninput=()=>{const v=parseNum(inp.value);E[+inp.dataset.i].lines[+inp.dataset.j][inp.dataset.f]=isNaN(v)?0:v;calc()});
@@ -583,10 +591,10 @@ function saleSheet(id){const s0=S.sales.find(x=>x.id===id);if(!s0)return;const E
         let i=E.findIndex(it=>it.pid===p.id);if(i>=0)E[i].lines.push(line);else{E.push({pid:p.id,name:p.name,unit:p.unit,lines:[line]});i=E.length-1}
         box.innerHTML="";draw();const inp=sh.querySelector(`#eq${i}_${E[i].lines.length-1}`);if(inp){inp.focus();inp.select();inp.scrollIntoView({block:"center"})}})};
     sh.querySelector("#eaq").oninput=list;list();sh.querySelector("#eaq").focus()};
-  sh.querySelector("#ecancel").onclick=closeSheet;sh.querySelector("#etip").oninput=calc;
+  sh.querySelector("#ecancel").onclick=closeSheet;sh.querySelector("#etip").oninput=calc;sh.querySelector("#etrf").oninput=calc;
   sh.querySelector("#esave").onclick=()=>{const c=calc();if(!c.ok)return;
     E.forEach(it=>{const p=S.products.find(x=>x.id===it.pid);it.lines.forEach(l=>{l.price=Math.round(l.price);if(p)l.special=l.price!==p.price})});
-    restock(s0.items,E);s0.items=E;s0.tip=c.tp;s0.total=Math.round(c.t)+c.tp;save();enqueue({t:"sale_edit",id});closeSheet();render();toast("Venta actualizada")};
+    restock(s0.items,E);s0.items=E;s0.tip=c.tp;s0.transfer=c.tr;s0.total=Math.round(c.t)+c.tp;save();enqueue({t:"sale_edit",id});closeSheet();render();toast("Venta actualizada")};
   let armed=false;sh.querySelector("#edel").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para eliminar la venta";return}
     restock(s0.items,[]);S.sales=S.sales.filter(x=>x.id!==id);save();enqueue({t:"sale_del",id});closeSheet();render();toast("Venta eliminada")};
   draw()}
@@ -594,21 +602,26 @@ function saleSheet(id){const s0=S.sales.find(x=>x.id===id);if(!s0)return;const E
 function accounts(){const st=stats(S.sales);const pct=((S.settings&&S.settings.reinvestPct!=null)?S.settings.reinvestPct:33)/100;
   const R=(S.moves||[]).filter(x=>x.type==="reinversion").reduce((a,x)=>a+x.amount,0),W=(S.moves||[]).filter(x=>x.type==="retiro").reduce((a,x)=>a+x.amount,0);
   const T=(S.moves||[]).filter(x=>x.type==="transferencia").reduce((a,x)=>a+x.amount,0);
-  return{st,pct,R,W,T,neta:st.sold-st.cost-W-T,fondo:st.cost+T-R,disp:st.sold-R-W}}
-const MVN={reinversion:"Reinversión",retiro:"Retiro o gasto",transferencia:"Pasado a reinversión"};
-function moveSheet(type,id){const ex=id?(S.moves||[]).find(x=>x.id===id):null;if(ex)type=ex.type;const RV=type==="reinversion",TR=type==="transferencia";
-  const A=accounts();
-  const sh=openSheet(`<h2>${TR?(ex?"Editar paso a reinversión":"Pasar ganancia a reinversión"):(ex?"Editar":"Registrar")+" "+(RV?"reinversión":"retiro o gasto")}</h2>
-    <p class="note" style="margin:0 0 12px">${TR?"Mueve el monto que quieras de tu ganancia neta a Para reinvertir. No sale dinero de la caja. Ganancia neta ahora: <b>"+money(A.neta+(ex?ex.amount:0))+"</b>.":RV?"Dinero que usaste para comprar mercancía. Se descuenta de Para reinvertir y del dinero disponible.":"Dinero que sacaste para ti o para otros gastos. Se descuenta de la ganancia neta y del dinero disponible."}</p>
-    <div class="field"><label for="mva">Monto (CUP)</label><input class="inp" id="mva" inputmode="numeric" value="${ex?ex.amount:""}" placeholder="0"></div>
-    <div class="field"><label for="mvn">Nota (opcional)</label><input class="inp" id="mvn" maxlength="80" value="${ex?esc(ex.note||""):""}" placeholder="${TR?"Ej: para comprar más mercancía":RV?"Ej: compra de arroz":"Ej: pago de luz"}"></div>
+  // Cobros por transferencia: quedan aparte (no están en caja) hasta que se pasan a ganancia o a reinversión.
+  // Lo cobrado por transferencia sale de ambas cuentas en la misma proporción que costo y ganancia de las ventas.
+  const sum=t=>(S.moves||[]).filter(x=>x.type===t).reduce((a,x)=>a+x.amount,0);
+  const Tin=S.sales.reduce((a,x)=>a+(+x.transfer||0),0),Bg=sum("banco_ganancia"),Br=sum("banco_reinversion"),P=Tin-Bg-Br;
+  const rc=st.sold>0?Math.min(1,st.cost/st.sold):0,tc=Math.round(Tin*rc),tg=Tin-tc;
+  return{st,pct,R,W,T,Tin,Bg,Br,P,tc,tg,neta:st.sold-st.cost-W-T-tg+Bg,fondo:st.cost+T-R-tc+Br,disp:st.sold-R-W,cash:st.sold-R-W-P}}
+const MVN={reinversion:"Reinversión",retiro:"Retiro o gasto",transferencia:"Pasado a reinversión",banco_ganancia:"Transferencia pasada a ganancia",banco_reinversion:"Transferencia pasada a reinversión"};
+function moveSheet(type,id){const ex=id?(S.moves||[]).find(x=>x.id===id):null;if(ex)type=ex.type;const RV=type==="reinversion",TR=type==="transferencia",BK=/^banco_/.test(type),BG=type==="banco_ganancia";
+  const A=accounts();const bkMax=A.P+(ex&&BK?ex.amount:0);
+  const sh=openSheet(`<h2>${BK?(BG?"Pasar transferencia a ganancia":"Pasar transferencia a reinversión"):TR?(ex?"Editar paso a reinversión":"Pasar ganancia a reinversión"):(ex?"Editar":"Registrar")+" "+(RV?"reinversión":"retiro o gasto")}</h2>
+    <p class="note" style="margin:0 0 12px">${BK?"Cuando ya tengas en efectivo (o asignes) el dinero cobrado por transferencia, pásalo aquí. Se suma a "+(BG?"Ganancia neta":"Para reinvertir")+". Disponible en transferencia: <b>"+money(bkMax)+"</b>.":TR?"Mueve el monto que quieras de tu ganancia neta a Para reinvertir. No sale dinero de la caja. Ganancia neta ahora: <b>"+money(A.neta+(ex?ex.amount:0))+"</b>.":RV?"Dinero que usaste para comprar mercancía. Se descuenta de Para reinvertir y del dinero disponible.":"Dinero que sacaste para ti o para otros gastos. Se descuenta de la ganancia neta y del dinero disponible."}</p>
+    <div class="field"><label for="mva">Monto (CUP)</label><input class="inp" id="mva" inputmode="numeric" value="${ex?ex.amount:BK&&bkMax>0?bkMax:""}" placeholder="0"></div>
+    <div class="field"><label for="mvn">Nota (opcional)</label><input class="inp" id="mvn" maxlength="80" value="${ex?esc(ex.note||""):""}" placeholder="${BK?"Ej: lo saqué del banco":TR?"Ej: para comprar más mercancía":RV?"Ej: compra de arroz":"Ej: pago de luz"}"></div>
     <div class="field"><label for="mvd">Fecha</label><input class="inp" id="mvd" type="date" value="${dayKey(ex?ex.ts:Date.now())}"></div>
     <div class="err" id="mve"></div>
     <div class="btns"><button class="btn" id="mvs">${ex?"Guardar cambios":"Registrar"}</button>${ex?'<button class="btn danger" id="mvx">Eliminar movimiento</button>':""}</div>`);
-  sh.querySelector("#mvs").onclick=()=>{const a=Math.round(parseNum(sh.querySelector("#mva").value));if(!(a>0)){sh.querySelector("#mve").textContent="Escribe un monto mayor que cero.";return}
+  sh.querySelector("#mvs").onclick=()=>{const a=Math.round(parseNum(sh.querySelector("#mva").value));if(!(a>0)){sh.querySelector("#mve").textContent="Escribe un monto mayor que cero.";return}if(BK&&a>bkMax){sh.querySelector("#mve").textContent="Solo hay "+money(bkMax)+" en transferencia.";return}
     const dv=sh.querySelector("#mvd").value;let ts=ex?ex.ts:Date.now();if(dv&&dv!==dayKey(ts)){const [y,mo,d]=dv.split("-").map(Number);ts=new Date(y,mo-1,d,12).getTime()}
     const o={id:ex?ex.id:uid(),ts,type,amount:a,note:sh.querySelector("#mvn").value.trim()};
-    if(ex){Object.assign(ex,o);delete ex.demo}else S.moves.push(o);save();enqueue({t:"move",id:o.id});closeSheet();render();toast(TR?"Pasado a reinversión":RV?"Reinversión registrada":"Retiro registrado")};
+    if(ex){Object.assign(ex,o);delete ex.demo}else S.moves.push(o);save();enqueue({t:"move",id:o.id});closeSheet();render();toast(BK?(BG?"Pasado a ganancia":"Pasado a reinversión"):TR?"Pasado a reinversión":RV?"Reinversión registrada":"Retiro registrado")};
   const x=sh.querySelector("#mvx");if(x){let armed=false;x.onclick=()=>{if(!armed){armed=true;x.textContent="Toca otra vez para eliminar";return}
     S.moves=S.moves.filter(v=>v.id!==id);save();enqueue({t:"move",id});closeSheet();render();toast("Movimiento eliminado")}}}
 
@@ -672,15 +685,19 @@ function cartSheet(){const ids=Object.keys(cart);const {t}=cartTotals();
   const sh=openSheet(`<h2>Venta actual</h2><div class="list">${ids.map(pid=>{const p=S.products.find(x=>x.id===pid);const ls=splitLines(p,cart[pid]);
     return `<button class="row" data-id="${pid}"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(p.name)}</span><div class="lines">${ls.map(l=>`<span class="${l.special?"spl":""}">${qty(+l.qty.toFixed(3),p.unit)} × ${money(l.price)}${l.special?" · especial":""}</span>`).join("")}</div></div><div class="r">${money(lineTotal(p,cart[pid]))}</div></button>`}).join("")}</div>
     <div class="field" style="margin-top:12px"><label for="tip">Propina (opcional, CUP)</label><input class="inp" id="tip" inputmode="numeric" placeholder="0"></div>
-    <div class="breakdown" id="ctot"></div>
+    <div class="field"><label for="trf">Pagado por transferencia (CUP)</label><div class="trfrow"><input class="inp" id="trf" inputmode="numeric" placeholder="0"><button type="button" class="btn ghost" id="trfall">Todo</button></div></div>
+    <div class="breakdown" id="ctot"></div><div class="err" id="cerr"></div>
     <div class="btns"><button class="btn" id="pay">Cobrar ${money(t)}</button><button class="btn ghost" id="clr">Vaciar venta</button></div>`);
   sh.querySelectorAll(".row").forEach(b=>b.onclick=()=>sellSheet(b.dataset.id));
   sh.querySelector("#clr").onclick=()=>{cart={};closeSheet();render()};
   const tipOf=()=>{const v=Math.round(parseNum(sh.querySelector("#tip").value));return v>0?v:0};
-  const ctot=()=>{const tp=tipOf();sh.querySelector("#ctot").innerHTML=(tp?`<div><span>Productos</span><span>${money(t)}</span></div><div><span>Propina</span><span>${money(tp)}</span></div>`:"")+`<div class="tot"><span>Total a cobrar</span><span>${money(t+tp)}</span></div>`;sh.querySelector("#pay").textContent="Cobrar "+money(t+tp)};
-  sh.querySelector("#tip").oninput=ctot;ctot();
-  sh.querySelector("#pay").onclick=()=>{const wasLow=new Set(lowList().map(p=>p.id));const items=ids.map(pid=>{const p=S.products.find(x=>x.id===pid);p.stock=+(p.stock-cart[pid].qty).toFixed(3);return{pid,name:p.name,unit:p.unit,lines:splitLines(p,cart[pid]).map(l=>({...l,cost:p.cost??null}))}});
-    const tp=tipOf();const sale={id:uid(),ts:Date.now(),items,total:t+tp,tip:tp,seller:CLOUD.user?CLOUD.user.id:null,sellerName:CLOUD.user?(CLOUD.name||S.cloudName||CLOUD.user.email||null):null};S.sales.push(sale);enqueue({t:"sale",id:sale.id});cart={};save();closeSheet();render();toast("Venta guardada: "+money(t+tp)+(tp?" (propina "+money(tp)+")":""));const nw=ids.map(id=>S.products.find(p=>p.id===id)).filter(p=>p&&isLow(p)&&!wasLow.has(p.id));if(nw.length)stockAlert(nw)}}
+  const trfOf=()=>{const v=Math.round(parseNum(sh.querySelector("#trf").value));return v>0?v:0};
+  const ctot=()=>{const tp=tipOf(),T=Math.round(t)+tp,tr=trfOf();const bad=tr>T;
+    sh.querySelector("#ctot").innerHTML=(tp?`<div><span>Productos</span><span>${money(t)}</span></div><div><span>Propina</span><span>${money(tp)}</span></div>`:"")+`<div class="tot"><span>Total a cobrar</span><span>${money(t+tp)}</span></div>`+(tr&&!bad?`<div><span>En efectivo</span><span>${money(T-tr)}</span></div><div><span>Por transferencia</span><span>${money(tr)}</span></div>`:"");
+    sh.querySelector("#cerr").textContent=bad?"La transferencia no puede ser mayor que el total ("+money(T)+").":"";const b=sh.querySelector("#pay");b.disabled=bad;b.style.opacity=bad?.5:1;b.textContent="Cobrar "+money(t+tp);return!bad};
+  sh.querySelector("#tip").oninput=ctot;sh.querySelector("#trf").oninput=ctot;sh.querySelector("#trfall").onclick=()=>{sh.querySelector("#trf").value=Math.round(t)+tipOf();ctot()};ctot();
+  sh.querySelector("#pay").onclick=()=>{if(!ctot())return;const wasLow=new Set(lowList().map(p=>p.id));const items=ids.map(pid=>{const p=S.products.find(x=>x.id===pid);p.stock=+(p.stock-cart[pid].qty).toFixed(3);return{pid,name:p.name,unit:p.unit,lines:splitLines(p,cart[pid]).map(l=>({...l,cost:p.cost??null}))}});
+    const tp=tipOf();const tr=trfOf();const sale={id:uid(),ts:Date.now(),items,total:t+tp,tip:tp,transfer:tr,seller:CLOUD.user?CLOUD.user.id:null,sellerName:CLOUD.user?(CLOUD.name||S.cloudName||CLOUD.user.email||null):null};S.sales.push(sale);enqueue({t:"sale",id:sale.id});cart={};save();closeSheet();render();toast("Venta guardada: "+money(t+tp)+(tp?" (propina "+money(tp)+")":"")+(tr?" · transferencia "+money(tr):""));const nw=ids.map(id=>S.products.find(p=>p.id===id)).filter(p=>p&&isLow(p)&&!wasLow.has(p.id));if(nw.length)stockAlert(nw)}}
 
 function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;const p=ex?{...ex}:{id:uid(),name:"",unit:"lb",stock:0,price:0,img:null};
   const sh=openSheet(`<h2>${ex?"Editar producto":"Nuevo producto"}</h2>

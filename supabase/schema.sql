@@ -126,6 +126,7 @@ alter table public.sales drop column if exists owner cascade;
 alter table public.sales add column if not exists seller uuid references auth.users(id) on delete set null default auth.uid();
 alter table public.sales add column if not exists seller_name text;
 alter table public.sales add column if not exists tip numeric not null default 0;  -- propina, va completa a la ganancia
+alter table public.sales add column if not exists transfer numeric not null default 0;  -- parte del cobro pagada por transferencia
 create index if not exists sales_ts_idx on public.sales(ts);
 
 -- Permisos: las tablas completas son solo del admin -------------------------------
@@ -158,7 +159,7 @@ create table if not exists public.movements (
 );
 -- 'transferencia': pasar dinero de la ganancia neta al fondo para reinvertir.
 alter table public.movements drop constraint if exists movements_type_check;
-alter table public.movements add constraint movements_type_check check (type in ('reinversion','retiro','transferencia'));
+alter table public.movements add constraint movements_type_check check (type in ('reinversion','retiro','transferencia','banco_ganancia','banco_reinversion'));
 create table if not exists public.settings (
   key        text primary key,
   value      jsonb not null,
@@ -194,7 +195,7 @@ $$;
 
 -- Ventas de hoy (hora de Cuba), sin precio de compra.
 create or replace view public.ventas_hoy as
-  select id, ts, total, public.strip_cost(items) as items, seller, seller_name, tip
+  select id, ts, total, public.strip_cost(items) as items, seller, seller_name, tip, transfer
     from public.sales
    where ts >= (date_trunc('day', now() at time zone 'America/Havana') at time zone 'America/Havana')
      and public.my_role() in ('admin','vendedor');
@@ -207,7 +208,8 @@ revoke all on public.catalogo, public.ventas_hoy from anon;
 -- Si la misma venta llega dos veces (reintento sin conexión), no descuenta de nuevo.
 drop function if exists public.register_sale(text, timestamptz, numeric, jsonb);
 drop function if exists public.register_sale(text, timestamptz, numeric, jsonb, numeric);
-create function public.register_sale(p_id text, p_ts timestamptz, p_total numeric, p_items jsonb, p_tip numeric default 0)
+drop function if exists public.register_sale(text, timestamptz, numeric, jsonb, numeric, numeric);
+create function public.register_sale(p_id text, p_ts timestamptz, p_total numeric, p_items jsonb, p_tip numeric default 0, p_transfer numeric default 0)
 returns void
 language plpgsql
 security definer
@@ -249,16 +251,17 @@ begin
   end loop;
 
   update public.sales set items = v_items, total = round(tot) + tip where id = p_id;
+  update public.sales set transfer = least(greatest(round(coalesce(p_transfer, 0)), 0), total) where id = p_id;
 end;
 $$;
 
-revoke execute on function public.register_sale(text, timestamptz, numeric, jsonb, numeric) from public, anon;
+revoke execute on function public.register_sale(text, timestamptz, numeric, jsonb, numeric, numeric) from public, anon;
 revoke execute on function public.set_role(uuid, text) from public, anon;
 revoke execute on function public.set_name(uuid, text) from public, anon;
 grant execute on function public.set_name(uuid, text) to authenticated;
 revoke execute on function public.delete_user(uuid) from public, anon;
 grant execute on function public.delete_user(uuid) to authenticated;
-grant execute on function public.register_sale(text, timestamptz, numeric, jsonb, numeric) to authenticated;
+grant execute on function public.register_sale(text, timestamptz, numeric, jsonb, numeric, numeric) to authenticated;
 grant execute on function public.set_role(uuid, text) to authenticated;
 grant execute on function public.my_role() to authenticated;
 
@@ -266,7 +269,8 @@ grant execute on function public.my_role() to authenticated;
 -- update_sale devuelve al stock lo de la venta anterior y descuenta lo nuevo.
 -- Mantiene el precio de compra que trae cada línea (o el actual del producto si no trae).
 drop function if exists public.update_sale(text, jsonb);
-create or replace function public.update_sale(p_id text, p_items jsonb, p_tip numeric default null)
+drop function if exists public.update_sale(text, jsonb, numeric);
+create or replace function public.update_sale(p_id text, p_items jsonb, p_tip numeric default null, p_transfer numeric default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare
   old_items jsonb;
@@ -313,6 +317,9 @@ begin
          items = v_items
    where id = p_id;
   update public.sales set total = round(tot) + tip where id = p_id;
+  update public.sales
+     set transfer = least(case when p_transfer is null then transfer else greatest(round(p_transfer), 0) end, total)
+   where id = p_id;
 end;
 $$;
 
@@ -340,9 +347,9 @@ begin
 end;
 $$;
 
-revoke execute on function public.update_sale(text, jsonb, numeric) from public, anon;
+revoke execute on function public.update_sale(text, jsonb, numeric, numeric) from public, anon;
 revoke execute on function public.delete_sale(text) from public, anon;
-grant execute on function public.update_sale(text, jsonb, numeric) to authenticated;
+grant execute on function public.update_sale(text, jsonb, numeric, numeric) to authenticated;
 grant execute on function public.delete_sale(text) to authenticated;
 
 -- Reiniciar (solo admin) -------------------------------------------------------------
