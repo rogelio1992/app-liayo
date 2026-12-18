@@ -110,6 +110,8 @@ create table if not exists public.products (
   deleted     boolean not null default false,
   updated_at  timestamptz not null default now()
 );
+alter table public.products add column if not exists category text;  -- para la lista de precios de WhatsApp
+alter table public.products add column if not exists emoji text;
 -- La versión anterior separaba los datos por cuenta; ahora son de la tienda.
 alter table public.products drop column if exists owner cascade;
 
@@ -179,7 +181,7 @@ create policy "admin: ajustes" on public.settings for all to authenticated
 -- Lo que ve el vendedor ------------------------------------------------------------
 -- Catálogo sin precio de compra.
 create or replace view public.catalogo as
-  select id, name, unit, stock, price, min_stock, img_url, updated_at
+  select id, name, unit, stock, price, min_stock, img_url, updated_at, category, emoji
     from public.products
    where not deleted and public.my_role() in ('admin','vendedor');
 

@@ -118,6 +118,8 @@ nav.tabs .pill{padding:3px 12px;border-radius:999px;display:grid;place-items:cen
 .mv-reinversion{background:var(--accent-soft);color:var(--accent)}.mv-retiro{background:var(--special-soft);color:var(--special)}.mv-transferencia,.mv-banco_ganancia,.mv-banco_reinversion{background:var(--surface2);color:var(--ink)}
 .tipl{color:var(--accent);font-weight:500}.split{display:flex;gap:8px;margin-top:10px}.split>div{flex:1;background:var(--surface2);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}.split b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
 .trfcard{margin-bottom:10px}.trfcard .btn:disabled{opacity:.45}
+.wabtn{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px}.wabtn svg{color:#25A244}
+.watxt{width:100%;min-height:300px;box-sizing:border-box;font:13px/1.45 ui-monospace,Menlo,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);resize:vertical}
 .trfl{color:var(--special);font-weight:500}
 .trfrow{display:flex;gap:8px}.trfrow .inp{flex:1}.trfrow .btn{flex:none;width:auto;padding:0 16px}
 .empty{text-align:center;color:var(--muted);padding:40px 12px;line-height:1.5}
@@ -331,8 +333,8 @@ function render(){if(gated()){renderGate();return}$("#tabs").hidden=false;if(!ta
     h.innerHTML=`<div style="flex:1"><div class="sub">${S.products.length} productos</div><h1>Inventario</h1></div>${demo}`;
     const val=S.products.reduce((a,p)=>a+p.stock*(p.cost||0),0);const low=S.products.filter(p=>isLow(p)).length;
     m.innerHTML=`<div class="summary"><div class="stat"><div class="k">Invertido en bodega</div><div class="v">${money(val)}</div></div><div class="stat"><div class="k">Stock bajo</div><div class="v">${low}</div></div></div>
-      <input class="search" id="qinv" type="search" placeholder="Buscar producto" value="${esc(view.qi)}" aria-label="Buscar producto en inventario"><div class="list">${S.products.filter(p=>norm(p.name).includes(norm(view.qi))).map(p=>`<button class="row" data-id="${p.id}"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(p.name)}</span><span class="m">${p.cost!=null?"Compra "+money(p.cost)+" · ":'<span style="color:var(--special)">Sin precio de compra</span> · '}Venta ${money(p.price)} / ${UN(p.unit).s}</span></div><div class="r">${qty(p.stock,p.unit)}<br>${isLow(p)?'<span class="chip low">Stock bajo</span>':'<span class="chip ok">'+UN(p.unit).lbl+'</span>'}</div></button>`).join("")}</div><div style="height:70px"></div>`;
-    m.querySelectorAll(".row").forEach(b=>b.onclick=()=>productSheet(b.dataset.id));const qv=$("#qinv");qv.oninput=()=>{view.qi=qv.value;const pos=qv.selectionStart;render();const n=$("#qinv");n.focus();n.setSelectionRange(pos,pos)};
+      <button class="btn ghost wabtn" id="wa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.6-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>Lista de precios para WhatsApp</button><input class="search" id="qinv" type="search" placeholder="Buscar producto" value="${esc(view.qi)}" aria-label="Buscar producto en inventario"><div class="list">${S.products.filter(p=>norm(p.name).includes(norm(view.qi))).map(p=>`<button class="row" data-id="${p.id}"><img src="${img(p)}" alt=""><div class="mid"><span class="n">${esc(p.name)}</span><span class="m">${p.cost!=null?"Compra "+money(p.cost)+" · ":'<span style="color:var(--special)">Sin precio de compra</span> · '}Venta ${money(p.price)} / ${UN(p.unit).s}</span></div><div class="r">${qty(p.stock,p.unit)}<br>${isLow(p)?'<span class="chip low">Stock bajo</span>':'<span class="chip ok">'+UN(p.unit).lbl+'</span>'}</div></button>`).join("")}</div><div style="height:70px"></div>`;
+    m.querySelectorAll(".row").forEach(b=>b.onclick=()=>productSheet(b.dataset.id));$("#wa").onclick=waSheet;const qv=$("#qinv");qv.oninput=()=>{view.qi=qv.value;const pos=qv.selectionStart;render();const n=$("#qinv");n.focus();n.setSelectionRange(pos,pos)};
     if(view.qi.trim()&&!S.products.some(p=>norm(p.name).includes(norm(view.qi))))m.querySelector(".list").outerHTML='<div class="empty">No hay productos con ese nombre.</div>';
     x.innerHTML=`<button class="fab" id="add"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Producto</button>`;$("#add").onclick=()=>productSheet(null);
   }
@@ -447,7 +449,7 @@ async function runOp(op){const sb=CLOUD.sb,now=new Date().toISOString();
     if(p.img&&p.img.startsWith("data:image/jpeg")){const blob=await (await fetch(p.img)).blob();const path="productos/"+p.id+"-"+Date.now()+".jpg";
       const up=await sb.storage.from("fotos").upload(path,blob,{contentType:"image/jpeg",upsert:true});if(up.error)throw up.error;
       p.img=sb.storage.from("fotos").getPublicUrl(path).data.publicUrl;save()}
-    const r=await sb.from("products").upsert({id:p.id,name:p.name,unit:p.unit,stock:p.stock,price:p.price,cost:p.cost??null,min_stock:p.min??null,img_url:p.img&&!p.img.startsWith("data:")?p.img:null,deleted:false,updated_at:now});
+    const r=await sb.from("products").upsert({id:p.id,name:p.name,unit:p.unit,stock:p.stock,price:p.price,cost:p.cost??null,min_stock:p.min??null,img_url:p.img&&!p.img.startsWith("data:")?p.img:null,category:p.category||null,emoji:p.emoji||null,deleted:false,updated_at:now});
     if(r.error)throw r.error}
   else if(op.t==="sale"){const x=S.sales.find(v=>v.id===op.id);if(!x)return;
     const r=await sb.rpc("register_sale",{p_id:x.id,p_ts:new Date(x.ts).toISOString(),p_total:x.total,p_items:x.items,p_tip:+x.tip||0,p_transfer:+x.transfer||0});if(r.error)throw r.error}
@@ -468,7 +470,7 @@ async function pull(){if(S.queue.length)return;const sb=CLOUD.sb;
   let rows=[];for(let from=0;;from+=1000){const r=await sb.from(A?"sales":"ventas_hoy").select("id,ts,total,items,seller,seller_name,tip,transfer").order("ts").range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break}
   let mv=null,se=null;if(A){mv=await sb.from("movements").select("*").order("ts");if(mv.error)throw mv.error;se=await sb.from("settings").select("*");if(se.error)throw se.error}
   if(S.queue.length)return;
-  S.products=pr.data.map(r=>({id:r.id,name:r.name,unit:r.unit,stock:+r.stock,price:+r.price,cost:r.cost==null?null:+r.cost,min:r.min_stock==null?null:+r.min_stock,img:r.img_url||null}));
+  S.products=pr.data.map(r=>({id:r.id,name:r.name,unit:r.unit,stock:+r.stock,price:+r.price,cost:r.cost==null?null:+r.cost,min:r.min_stock==null?null:+r.min_stock,img:r.img_url||null,category:r.category||null,emoji:r.emoji||null}));
   if(A){S.moves=mv.data.map(r=>({id:r.id,ts:Date.parse(r.ts),type:r.type,amount:+r.amount,note:r.note||""}));const pc=se.data.find(r=>r.key==="reinvest_pct");S.settings={...(S.settings||{}),reinvestPct:pc?+pc.value:33}}else S.moves=[];
   S.sales=rows.map(r=>({id:r.id,ts:Date.parse(r.ts),total:+r.total,items:r.items,seller:r.seller||null,sellerName:r.seller_name||null,tip:+r.tip||0,transfer:+r.transfer||0}));
   for(const id in cart)if(!S.products.some(p=>p.id===id))delete cart[id];save()}
@@ -699,10 +701,30 @@ function cartSheet(){const ids=Object.keys(cart);const {t}=cartTotals();
   sh.querySelector("#pay").onclick=()=>{if(!ctot())return;const wasLow=new Set(lowList().map(p=>p.id));const items=ids.map(pid=>{const p=S.products.find(x=>x.id===pid);p.stock=+(p.stock-cart[pid].qty).toFixed(3);return{pid,name:p.name,unit:p.unit,lines:splitLines(p,cart[pid]).map(l=>({...l,cost:p.cost??null}))}});
     const tp=tipOf();const tr=trfOf();const sale={id:uid(),ts:Date.now(),items,total:t+tp,tip:tp,transfer:tr,seller:CLOUD.user?CLOUD.user.id:null,sellerName:CLOUD.user?(CLOUD.name||S.cloudName||CLOUD.user.email||null):null};S.sales.push(sale);enqueue({t:"sale",id:sale.id});cart={};save();closeSheet();render();toast("Venta guardada: "+money(t+tp)+(tp?" (propina "+money(tp)+")":"")+(tr?" · transferencia "+money(tr):""));const nw=ids.map(id=>S.products.find(p=>p.id===id)).filter(p=>p&&isLow(p)&&!wasLow.has(p.id));if(nw.length)stockAlert(nw)}}
 
+// Lista de precios para el grupo de WhatsApp: productos agrupados por categoría, con emoji y precio.
+const CAT_EMO={"cárnicos":"🥩","carnicos":"🥩","aseo":"🧼","confituras":"🍬","bebidas":"🍶","del hogar":"🏠","hogar":"🏠","otros":"🛒"};
+const DEF_CATS=["Cárnicos","Aseo","Confituras","Bebidas","Del hogar"];
+function cats(){const seen=new Map();[...DEF_CATS,...S.products.map(p=>p.category).filter(Boolean)].forEach(c=>{const k=norm(c.trim());if(!seen.has(k))seen.set(k,c.trim())});return[...seen.values()]}
+function waText(onlyStock){const groups=new Map();
+  S.products.filter(p=>!onlyStock||p.stock>0).forEach(p=>{const c=(p.category||"").trim()||"Otros";const k=norm(c);if(!groups.has(k))groups.set(k,{name:c,items:[]});groups.get(k).items.push(p)});
+  const order=[...DEF_CATS.map(norm),"otros"];const G=[...groups.entries()].sort((a,b)=>{const ia=order.indexOf(a[0]),ib=order.indexOf(b[0]);return(ia<0?50:ia)-(ib<0?50:ib)||a[1].name.localeCompare(b[1].name)}).map(e=>e[1]);
+  const per={lb:" la lb",kg:" el kg",L:" el litro"};
+  return G.map(g=>{const e=CAT_EMO[norm(g.name)]||"🛒";return `${e}${g.name}${e}\n\n`+g.items.sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`${p.emoji||"▪️"}. ${p.name} -${Math.round(p.price)}cup${per[p.unit]||""}`).join("\n")}).join("\n\n")}
+function waSheet(){let only=true;const sh=openSheet(`<h2>Lista de precios</h2>
+    <p class="note" style="margin:0 0 10px">Se arma con tu inventario, agrupada por categoría. Puedes cambiar el texto antes de enviarlo. La categoría y el emoji de cada producto se ponen al editarlo.</p>
+    <label class="chk" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="wao" checked> Solo productos con existencia</label>
+    <textarea class="watxt" id="wat" aria-label="Texto para WhatsApp"></textarea>
+    <div class="btns"><button class="btn" id="was">Enviar por WhatsApp</button><button class="btn ghost" id="wac">Copiar texto</button></div>`);
+  const t=sh.querySelector("#wat");const fill=()=>{t.value=waText(only)};fill();sh.querySelector("#wao").onchange=e=>{only=e.target.checked;fill()};
+  sh.querySelector("#wac").onclick=()=>{const v=t.value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast("Texto copiado. Pégalo en WhatsApp"),()=>{t.select();toast("Selecciona y copia el texto")})};
+  sh.querySelector("#was").onclick=async()=>{const v=t.value;if(NATIVE){try{await Capacitor.Plugins.Share.share({text:v,dialogTitle:"Enviar lista de precios"});return}catch(e){if(/cancel/i.test(String(e&&e.message||e)))return}}
+    window.open("https://wa.me/?text="+encodeURIComponent(v),"_blank")}}
 function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;const p=ex?{...ex}:{id:uid(),name:"",unit:"lb",stock:0,price:0,img:null};
   const sh=openSheet(`<h2>${ex?"Editar producto":"Nuevo producto"}</h2>
    <div class="field"><span class="lbl">Foto</span><div class="photo"><img id="pv" src="${img(p.name?p:{name:"?"})}" alt=""><div class="picks"><label class="pick" for="ph">Tomar foto</label><input id="ph" type="file" accept="image/*" capture="environment"><label class="pick" for="pg">Elegir de la galería</label><input id="pg" type="file" accept="image/*"></div></div></div>
    <div class="field"><label for="pn">Nombre</label><input class="inp" id="pn" value="${esc(p.name)}" placeholder="Ej: Arroz grado 1"></div>
+   <div class="two"><div class="field"><label for="pcat">Categoría</label><input class="inp" id="pcat" list="catlist" value="${esc(p.category||"")}" placeholder="Ej: Del hogar"><datalist id="catlist">${cats().map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
+   <div class="field"><label for="pemo">Emoji (opcional)</label><input class="inp" id="pemo" maxlength="8" value="${esc(p.emoji||"")}" placeholder="🍚"></div></div>
    <div class="field"><label for="pu">Medida</label><select class="inp" id="pu">${Object.entries(UNITS).map(([k,v])=>`<option value="${k}" ${p.unit===k?"selected":""}>${v.lbl} (${v.s})</option>`).join("")}</select></div>
    <div class="two"><div class="field"><label for="pc" id="pcl">Precio de compra</label><input class="inp" id="pc" inputmode="numeric" value="${p.cost!=null?p.cost:""}" placeholder="0"></div>
    <div class="field"><label for="pp" id="ppl">Precio de venta</label><input class="inp" id="pp" inputmode="numeric" value="${p.price||""}" placeholder="0"></div></div>
@@ -717,7 +739,7 @@ function productSheet(pid){const ex=pid?S.products.find(x=>x.id===pid):null;cons
   sh.querySelector("#pu").onchange=e=>{p.unit=e.target.value;lbls()};sh.querySelector("#pc").oninput=mg;sh.querySelector("#pp").oninput=mg;
   sh.querySelector("#pn").oninput=e=>{if(!p.img)sh.querySelector("#pv").src=placeholder(e.target.value||"?")};
   const onPick=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=320,cv=document.createElement("canvas");const k=Math.min(1,s/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);p.img=cv.toDataURL("image/jpeg",.78);sh.querySelector("#pv").src=p.img};im.src=r.result};r.readAsDataURL(f)};sh.querySelector("#ph").onchange=onPick;sh.querySelector("#pg").onchange=onPick;
-  sh.querySelector("#sv").onclick=()=>{p.name=sh.querySelector("#pn").value.trim();p.price=Math.round(parseNum(sh.querySelector("#pp").value));const cv=parseNum(sh.querySelector("#pc").value);p.cost=isNaN(cv)?null:Math.round(cv);p.stock=parseNum(sh.querySelector("#ps").value||"0");const mv=parseNum(sh.querySelector("#pm").value);p.min=isNaN(mv)||mv<0?minOf(p):mv;
+  sh.querySelector("#sv").onclick=()=>{p.name=sh.querySelector("#pn").value.trim();p.price=Math.round(parseNum(sh.querySelector("#pp").value));const cv=parseNum(sh.querySelector("#pc").value);p.cost=isNaN(cv)?null:Math.round(cv);p.stock=parseNum(sh.querySelector("#ps").value||"0");p.category=sh.querySelector("#pcat").value.trim()||null;p.emoji=sh.querySelector("#pemo").value.trim()||null;const mv=parseNum(sh.querySelector("#pm").value);p.min=isNaN(mv)||mv<0?minOf(p):mv;
     let err="";if(!p.name)err="Escribe el nombre del producto.";else if(!(p.price>0))err="Escribe un precio de venta mayor que cero.";else if(p.cost!=null&&p.cost<0)err="El precio de compra no puede ser negativo.";else if(isNaN(p.stock)||p.stock<0)err="La cantidad debe ser un número (puede tener decimales).";else if(!UN(p.unit).dec&&!Number.isInteger(p.stock))err="Por "+UN(p.unit).one+", la cantidad debe ser un número entero.";
     sh.querySelector("#er").textContent=err;if(err)return;delete p.demo;
     if(ex)Object.assign(ex,p);else S.products.unshift(p);save();enqueue({t:"product",id:p.id});closeSheet();render();toast(ex?"Producto actualizado":"Producto agregado")};
